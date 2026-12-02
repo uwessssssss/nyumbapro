@@ -219,10 +219,14 @@ public class SubscriptionController : ControllerBase
         var sub = await _db.Subscriptions.FirstOrDefaultAsync(s => s.SaasTenantId == _tenant.TenantId);
         if (sub is null) return NotFound(new { error = "No subscription found." });
         sub.PlanId = plan.Id;
-        sub.Status = "Active";
-        sub.CurrentPeriodEnd = DateTime.UtcNow.AddMonths(1);
+        // Changing plan is not paying for it. This used to set Status = "Active" and
+        // push CurrentPeriodEnd a month out — so any admin could end their own trial
+        // as "paid" with one click. Activation stays with the platform owner
+        // (SuperAdmin → Platform → company → set plan), who confirms payment first.
         await _db.SaveChangesAsync();
-        return Ok(new { message = $"Switched to {plan.Name} — KES {plan.PriceKes:N0}/month." });
+        return Ok(new { message = sub.Status == "Active"
+            ? $"Switched to {plan.Name} — KES {plan.PriceKes:N0}/month from your next invoice."
+            : $"{plan.Name} selected — KES {plan.PriceKes:N0}/month. Your account activates once payment is confirmed." });
     }
 }
 
