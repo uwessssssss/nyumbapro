@@ -743,7 +743,8 @@ public class WaterReadingsController : ControllerBase
             saved++;
         }
         await _db.SaveChangesAsync();
-        var msg = $"{saved} reading(s) saved.";
+        var late = await AttachLateWaterAsync(period);
+        var msg = $"{saved} reading(s) saved." + (late > 0 ? $" Added water to {late} invoice(s) already issued this month." : "");
         if (skipped.Count > 0) msg += $" Skipped: {string.Join(", ", skipped)}.";
         return Ok(new { message = msg, saved, skipped });
     }
@@ -774,7 +775,35 @@ public class WaterReadingsController : ControllerBase
             PreviousReading = previous, CurrentReading = dto.CurrentReading, RatePerUnitKes = rate,
         });
         await _db.SaveChangesAsync();
+        var late = await AttachLateWaterAsync(period);
         var used = dto.CurrentReading - previous;
-        return Ok(new { message = $"{unit.UnitNumber}: {used} units used → KES {used * rate:N0} on the next bill." });
+        return Ok(new { message = late > 0
+            ? $"{unit.UnitNumber}: {used} units used → KES {used * rate:N0} added to this month's invoice."
+            : $"{unit.UnitNumber}: {used} units used → KES {used * rate:N0} on the next bill." });
+    }
+
+    /// <summary>
+    /// A reading saved AFTER the month's billing run used to be lost for good: the run
+    /// only reads its own period, and next month's run reads next month. Attach it to
+    /// the already-issued invoice instead — once (an invoice with a Water line is skipped).
+    /// </summary>
+    private async Task<int> AttachLateWaterAsync(string period)
+    {
+        var readings = await _db.WaterReadings.Where(w => w.Period == period && w.CurrentReading > w.PreviousReading).ToListAsync();
+        if (readings.Count == 0) return 0;
+        var unitIds = readings.Select(r => r.UnitId).ToList();
+        var invs = await _db.Invoices.Include(i => i.Lines)
+            .Where(i => i.Period == period && unitIds.Contains(i.UnitId)).ToListAsync();
+        int n = 0;
+        foreach (var inv in invs.Where(i => i.Lines.All(l => l.ChargeType != ChargeTypes.Water)))
+        {
+            var r = readings.First(x => x.UnitId == inv.UnitId);
+            inv.Lines.Add(new InvoiceLine { InvoiceId = inv.Id, ChargeType = ChargeTypes.Water,
+                Description = $"Water · {r.CurrentReading - r.PreviousReading} units @ {r.RatePerUnitKes}",
+                Amount = (r.CurrentReading - r.PreviousReading) * r.RatePerUnitKes });
+            n++;
+        }
+        if (n > 0) await _db.SaveChangesAsync();
+        return n;
     }
 }
