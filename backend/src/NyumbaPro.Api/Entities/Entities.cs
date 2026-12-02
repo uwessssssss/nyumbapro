@@ -597,6 +597,40 @@ public class Subscription
     public string Status { get; set; } = "Trialing";  // Trialing | Active | PastDue | Cancelled
     public DateTime? TrialEndsAt { get; set; }
     public DateTime? CurrentPeriodEnd { get; set; }
+    /// <summary>M-Pesa code the company says it paid with — waits for the platform owner to confirm.</summary>
+    public string? PaymentReference { get; set; }
+    public DateTime? PaymentClaimedAt { get; set; }
+}
+
+/// <summary>
+/// When a company may still change data. Viewing, logging in, the tenant/owner portals
+/// and incoming M-Pesa rent payments are never blocked — only staff edits.
+/// </summary>
+public static class SubscriptionGate
+{
+    /// <summary>Days a paid plan keeps working after its period ends, while payment is chased.</summary>
+    public const int GraceDays = 7;
+
+    public static (bool Locked, string? Reason, int? DaysLeft) Evaluate(Subscription? sub, DateTime nowUtc)
+    {
+        if (sub is null) return (false, null, null);
+        switch (sub.Status)
+        {
+            case "Cancelled":
+                return (true, "This account is cancelled. Your data is safe and viewable — pay to reactivate.", 0);
+            case "Trialing":
+                if (sub.TrialEndsAt is null) return (false, null, null);
+                var t = (int)Math.Ceiling((sub.TrialEndsAt.Value - nowUtc).TotalDays);
+                if (t > 0) return (false, null, t);
+                return (true, "Your free trial has ended. Everything is still viewable — pay to keep editing.", 0);
+            default: // Active, PastDue
+                if (sub.CurrentPeriodEnd is null) return (false, null, null);
+                var end = sub.CurrentPeriodEnd.Value.AddDays(GraceDays);
+                var d = (int)Math.Ceiling((end - nowUtc).TotalDays);
+                if (d > 0) return (false, null, d);
+                return (true, "Your subscription payment is overdue. Everything is still viewable — pay to keep editing.", 0);
+        }
+    }
 }
 
 /// <summary>A pending staff invitation — token-based onboarding.</summary>
@@ -779,6 +813,15 @@ public static class ChargeTypes
     public const string ServiceCharge = "ServiceCharge";
     public const string Water = "Water";
     public const string Penalty = "Penalty";
+    /// <summary>VAT charged on a VAT-able custom charge — a liability, not income.</summary>
+    public const string Vat = "VAT";
+
+    /// <summary>Which charges a payment settles first. Custom charges (garbage,
+    /// security…) after water; penalties always last.</summary>
+    public static int Rank(string type) => type switch
+    {
+        Rent => 0, ServiceCharge => 1, Water => 2, Penalty => 9, _ => 5,
+    };
 }
 
 public class InvoiceLine : ITenantOwned

@@ -41,6 +41,7 @@ public class LedgerController : ControllerBase
         (Acc.ServiceChargeIncome, "Service charge income",          AccountType.Income),
         (Acc.WaterIncome,         "Water income",                   AccountType.Income),
         (Acc.PenaltyIncome,       "Penalty income",                 AccountType.Income),
+        (Acc.OtherIncome,         "Other charges income",           AccountType.Income),
         (Acc.BadDebt,             "Bad debt written off",           AccountType.Expense),
         (Acc.Repairs,             "Repairs & maintenance",          AccountType.Expense),
         (Acc.Utilities,           "Utilities",                      AccountType.Expense),
@@ -76,7 +77,9 @@ public class LedgerController : ControllerBase
         ChargeTypes.Rent => Acc.RentIncome,
         ChargeTypes.ServiceCharge => Acc.ServiceChargeIncome,
         ChargeTypes.Water => Acc.WaterIncome,
-        _ => Acc.PenaltyIncome,
+        ChargeTypes.Penalty => Acc.PenaltyIncome,
+        ChargeTypes.Vat => Acc.VatPayable,          // tax collected for KRA — not income
+        _ => Acc.OtherIncome,                       // custom charge types
     };
 
     [HttpGet("accounts")]

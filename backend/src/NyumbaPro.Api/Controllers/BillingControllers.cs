@@ -52,7 +52,6 @@ internal static class BillingMath
     internal static Dictionary<Guid, Alloc> Allocate(List<Invoice> invoices, List<Payment> payments, IReadOnlyDictionary<Guid, decimal>? credits = null)
     {
         var result = invoices.ToDictionary(i => i.Id, i => new Alloc { Credit = credits?.GetValueOrDefault(i.Id) ?? 0 });
-        var order = new[] { ChargeTypes.Rent, ChargeTypes.ServiceCharge, ChargeTypes.Water, ChargeTypes.Penalty };
 
         foreach (var group in invoices.GroupBy(i => i.TenantRecordId))
         {
@@ -64,7 +63,7 @@ internal static class BillingMath
                 // An invoice can absorb only what is still collectible on it: its
                 // total less any credit. Anything beyond flows to the next invoice.
                 var room = Math.Max(0, Total(inv) - alloc.Credit);
-                foreach (var type in order)
+                foreach (var type in inv.Lines.Select(l => l.ChargeType).Distinct().OrderBy(ChargeTypes.Rank).ThenBy(t => t))
                 {
                     var due = inv.Lines.Where(l => l.ChargeType == type).Sum(l => l.Amount);
                     if (due <= 0 || pool <= 0 || room <= 0) continue;
@@ -79,6 +78,12 @@ internal static class BillingMath
     }
 
     internal static decimal Total(Invoice i) => i.Lines.Sum(l => l.Amount);
+
+    /// <summary>Cash collected on charges that are NOT the owner's: water, VAT and custom
+    /// charges (garbage, security…). Excluded from owner payouts like water always was.</summary>
+    internal static decimal PassThroughPaid(Alloc a) => a.PaidByType
+        .Where(kv => kv.Key is not (ChargeTypes.Rent or ChargeTypes.ServiceCharge or ChargeTypes.Penalty))
+        .Sum(kv => kv.Value);
 
     /// <summary>What is still owed on one invoice: billed − cash applied − credits.</summary>
     internal static decimal Owed(Invoice i, Dictionary<Guid, Alloc> alloc) => Total(i) - alloc[i.Id].PaidTotal - alloc[i.Id].Credit;
@@ -127,6 +132,11 @@ public class AutomationController : ControllerBase
             .Select(l => new { l.LeaseTenantId, TenantName = l.Tenant!.FullName, l.RentAmount, l.OccupancyType, UnitId = l.Unit!.Id, l.Unit.UnitNumber, l.Unit.PropertyId, l.Unit.ServiceCharge })
             .ToListAsync();
         var billed = await _db.Invoices.Where(i => i.Period == period).Select(i => i.UnitId).ToListAsync();
+        // Custom charges from Settings → Charge types: every recurring one with an
+        // amount goes on every invoice (garbage, security, parking…). Before this they
+        // could be created but were never billed.
+        var extras = await _db.ChargeTypes.Where(c => c.IsRecurring && c.DefaultAmount > 0).OrderBy(c => c.Name).ToListAsync();
+        var vatPct = cfg?.VatRatePct ?? 16;
         var readings = await _db.WaterReadings.Where(w => w.Period == period).ToListAsync();
 
         int created = 0;
@@ -146,6 +156,12 @@ public class AutomationController : ControllerBase
             var r = readings.FirstOrDefault(w => w.UnitId == l.UnitId);
             if (r is not null && r.CurrentReading > r.PreviousReading)
                 inv.Lines.Add(new InvoiceLine { InvoiceId = inv.Id, ChargeType = ChargeTypes.Water, Description = $"Water · {r.CurrentReading - r.PreviousReading} units @ {r.RatePerUnitKes}", Amount = (r.CurrentReading - r.PreviousReading) * r.RatePerUnitKes });
+            foreach (var ct in extras)
+            {
+                inv.Lines.Add(new InvoiceLine { InvoiceId = inv.Id, ChargeType = ct.Code, Description = $"{ct.Name} · {period}", Amount = ct.DefaultAmount });
+                if (ct.IsVatApplicable && vatPct > 0)
+                    inv.Lines.Add(new InvoiceLine { InvoiceId = inv.Id, ChargeType = ChargeTypes.Vat, Description = $"VAT {vatPct:0.#}% on {ct.Name}", Amount = Math.Round(ct.DefaultAmount * vatPct / 100m, 2) });
+            }
             _db.Invoices.Add(inv);
             created++;
         }

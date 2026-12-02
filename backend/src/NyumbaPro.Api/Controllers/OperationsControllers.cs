@@ -1457,7 +1457,7 @@ public class OwnerPortalController : ControllerBase
         var ownerAlloc = BillingMath.Allocate(ownerInvoices, allPayments, await BillingMath.CreditsAsync(_db));
         var waterCollectedMonth = ownerInvoices
             .Where(i => i.IssuedAt >= monthStart)
-            .Sum(i => ownerAlloc[i.Id].PaidByType.GetValueOrDefault(ChargeTypes.Water));
+            .Sum(i => BillingMath.PassThroughPaid(ownerAlloc[i.Id]));
 
         // Architecture §3 (TenantOfOwner): the company retains the Service Charge;
         // the owner receives collections minus SC and minus the water pass-through.

@@ -197,13 +197,38 @@ public class SubscriptionController : ControllerBase
         if (sub is null) return Ok(new { exists = false });
         var plan = await _db.Plans.FirstAsync(p => p.Id == sub.PlanId);
         var used = await _db.Units.CountAsync();
+        var gate = SubscriptionGate.Evaluate(sub, DateTime.UtcNow);
         return Ok(new
         {
             exists = true, plan = plan.Name, planCode = plan.Code, priceKes = plan.PriceKes,
             status = sub.Status, trialEndsAt = sub.TrialEndsAt, currentPeriodEnd = sub.CurrentPeriodEnd,
             unitsUsed = used, unitLimit = plan.UnitLimit,
             atLimit = plan.UnitLimit.HasValue && used >= plan.UnitLimit.Value,
+            locked = gate.Locked, lockReason = gate.Reason, daysLeft = gate.DaysLeft,
+            paybill = Environment.GetEnvironmentVariable("PLATFORM_PAYBILL"),
+            paybillAccount = (await _db.CompanySettings.Select(c => c.CompanyName).FirstOrDefaultAsync()) ?? "",
+            pendingReference = sub.PaymentReference, pendingSince = sub.PaymentClaimedAt,
         });
+    }
+
+    public record PaymentClaimDto(string Reference);
+
+    /// <summary>
+    /// "We've paid": the company records the M-Pesa code of its Paybill payment. Nothing
+    /// activates until the platform owner checks the statement and confirms it.
+    /// </summary>
+    [HttpPost("payment")]
+    public async Task<ActionResult> ClaimPayment(PaymentClaimDto dto)
+    {
+        var r = (dto.Reference ?? "").Trim().ToUpperInvariant();
+        if (r.Length < 8 || r.Length > 20 || !r.All(char.IsLetterOrDigit))
+            return BadRequest(new { error = "Enter the M-Pesa code from your confirmation SMS, e.g. SLK4H7XQ2P." });
+        var sub = await _db.Subscriptions.FirstOrDefaultAsync(s => s.SaasTenantId == _tenant.TenantId);
+        if (sub is null) return NotFound(new { error = "No subscription found." });
+        sub.PaymentReference = r; sub.PaymentClaimedAt = DateTime.UtcNow;
+        Audit.Log(_db, new ClaimsActor(User.FindFirst("name")?.Value ?? "Admin"), "Subscription.PaymentClaim", "Subscription", sub.Id, r);
+        await _db.SaveChangesAsync();
+        return Ok(new { message = $"Thanks — payment {r} sent for confirmation. Usually within a few hours." });
     }
 
     public record ChangePlan(string PlanCode);
@@ -227,6 +252,29 @@ public class SubscriptionController : ControllerBase
         return Ok(new { message = sub.Status == "Active"
             ? $"Switched to {plan.Name} — KES {plan.PriceKes:N0}/month from your next invoice."
             : $"{plan.Name} selected — KES {plan.PriceKes:N0}/month. Your account activates once payment is confirmed." });
+    }
+}
+
+/// <summary>Subscription state for the banner every staff role sees. Separate class:
+/// the main SubscriptionController is Admin-only, and a method attribute can't widen that.</summary>
+[ApiController]
+[Route("api/subscription/state")]
+[Tags("Subscription")]
+[Authorize(Roles = Rbac.StaffAndDirector)]
+public class SubscriptionStateController : ControllerBase
+{
+    private readonly AppDbContext _db;
+    private readonly Tenancy.ITenantContext _tenant;
+    public SubscriptionStateController(AppDbContext db, Tenancy.ITenantContext tenant) { _db = db; _tenant = tenant; }
+
+    [HttpGet]
+    public async Task<ActionResult> State()
+    {
+        var sub = await _db.Subscriptions.FirstOrDefaultAsync(s => s.SaasTenantId == _tenant.TenantId);
+        var gate = SubscriptionGate.Evaluate(sub, DateTime.UtcNow);
+        return Ok(new { status = sub?.Status ?? "None", locked = gate.Locked, reason = gate.Reason, daysLeft = gate.DaysLeft,
+            pending = sub?.PaymentReference is not null,
+            canPay = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value == "Admin" });
     }
 }
 

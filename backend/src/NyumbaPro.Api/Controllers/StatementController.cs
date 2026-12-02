@@ -87,7 +87,7 @@ public class StatementController : ControllerBase
                 paidByType[kv.Key] = paidByType.GetValueOrDefault(kv.Key) + kv.Value;
 
         var chargeTypes = billedByType.Keys.Union(paidByType.Keys)
-            .OrderBy(t => t switch { "Rent" => 0, "ServiceCharge" => 1, "Water" => 2, "Penalty" => 3, _ => 4 })
+            .OrderBy(ChargeTypes.Rank).ThenBy(t => t)
             .ToList();
         var byCharge = chargeTypes.Select(t =>
         {

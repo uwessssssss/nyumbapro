@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import NavBar from "@/components/NavBar";
+import SubscriptionBanner from "@/components/SubscriptionBanner";
 import { DialogProvider } from "@/components/Dialogs";
 import SetupShell from "@/components/SetupShell";
 
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body style={{ margin: 0, fontFamily: "system-ui, -apple-system, sans-serif", background: "#F7F6F3", color: "#2C2C2A" }}>
         <DialogProvider>
           <NavBar />
+          <SubscriptionBanner />
         {/* Pages own their canvas: full-bleed personas (platform, broker,
             director) and self-constrained ones (staff 1200px, portals) all
             manage their own width and padding. */}

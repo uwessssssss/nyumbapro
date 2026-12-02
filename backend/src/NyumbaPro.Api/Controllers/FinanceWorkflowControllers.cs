@@ -182,7 +182,7 @@ public class OwnerPayoutsController : ControllerBase
         var alloc = BillingMath.Allocate(ownerInvoices, allNonReversed, await BillingMath.CreditsAsync(_db));
         var water = ownerInvoices
             .Where(i => i.IssuedAt >= periodStart && i.IssuedAt < periodEnd)
-            .Sum(i => alloc[i.Id].PaidByType.GetValueOrDefault(ChargeTypes.Water));
+            .Sum(i => BillingMath.PassThroughPaid(alloc[i.Id]));
 
         var fee = units.Where(u => u.Leases.Any(l => l.IsActive)).Sum(u => u.ServiceCharge);
         var ownerGross = gross - water;

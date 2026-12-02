@@ -53,7 +53,7 @@ public class PlatformController : ControllerBase
                 {
                     id = t.Id, name = t.CompanyName, isActive = t.IsActive, createdAt = t.CreatedAt,
                     plan = plan?.Name ?? t.Plan, priceKes = plan?.PriceKes ?? 0,
-                    subscriptionStatus = sub?.Status ?? "None",
+                    subscriptionStatus = sub?.Status ?? "None", pendingPayment = sub?.PaymentReference,
                     properties = props.GetValueOrDefault(t.Id), units = units.GetValueOrDefault(t.Id),
                     adminEmail = admins.GetValueOrDefault(t.Id),
                 };
@@ -133,6 +133,7 @@ public class PlatformController : ControllerBase
             id = t.Id, name = t.CompanyName, isActive = t.IsActive, createdAt = t.CreatedAt,
             plan = plan?.Name ?? t.Plan, planCode = plan?.Code, priceKes = plan?.PriceKes ?? 0,
             unitLimit = plan?.UnitLimit, status = sub?.Status ?? "None", trialEndsAt = sub?.TrialEndsAt,
+            currentPeriodEnd = sub?.CurrentPeriodEnd, paymentReference = sub?.PaymentReference, paymentClaimedAt = sub?.PaymentClaimedAt,
             totalUnits = units.Count, occupiedUnits = leases.Distinct().Count(),
             properties = props.Select(p => new
             {
@@ -142,6 +143,29 @@ public class PlatformController : ControllerBase
             }),
             users,
         });
+    }
+
+    /// <summary>
+    /// The platform owner has seen the company's Paybill payment on the statement:
+    /// activate and extend one month — from the old period end if still running, so
+    /// paying early never loses days.
+    /// </summary>
+    [HttpPost("companies/{id:guid}/confirm-payment")]
+    public async Task<ActionResult> ConfirmPayment(Guid id)
+    {
+        var t = await _db.SaasTenants.FirstOrDefaultAsync(x => x.Id == id && x.Id != PlatformTenantId);
+        if (t is null) return NotFound(new { error = "Company not found." });
+        var sub = await _db.Subscriptions.FirstOrDefaultAsync(x => x.SaasTenantId == id);
+        if (sub is null) return NotFound(new { error = "No subscription." });
+        var now = DateTime.UtcNow;
+        var from = sub.Status == "Active" && sub.CurrentPeriodEnd > now ? sub.CurrentPeriodEnd.Value : now;
+        sub.Status = "Active"; sub.CurrentPeriodEnd = from.AddMonths(1);
+        var reference = sub.PaymentReference ?? "manual";
+        sub.PaymentReference = null; sub.PaymentClaimedAt = null;
+        Audit.Log(_db, new ClaimsActor(User.FindFirst("name")?.Value ?? "Platform"),
+            "Platform.ConfirmPayment", "SaasTenant", id, $"{t.CompanyName} · {reference} · paid to {sub.CurrentPeriodEnd:dd MMM yyyy}");
+        await _db.SaveChangesAsync();
+        return Ok(new { message = $"{t.CompanyName} active until {sub.CurrentPeriodEnd:dd MMM yyyy}." });
     }
 
     public record PlatformPlanChange(string PlanCode);

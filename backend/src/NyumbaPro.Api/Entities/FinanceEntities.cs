@@ -93,6 +93,7 @@ public static class Acc
     public const string ServiceChargeIncome = "4010";
     public const string WaterIncome = "4020";
     public const string PenaltyIncome = "4030";
+    public const string OtherIncome = "4040";
     public const string BadDebt = "5000";
     public const string Repairs = "5100";
     public const string Utilities = "5200";

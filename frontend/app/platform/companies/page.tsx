@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { platformStyles, kesP } from "@/lib/platformTheme";
 
-type Co = { id: string; name: string; isActive: boolean; createdAt: string; plan: string; priceKes: number; subscriptionStatus: string; properties: number; units: number; adminEmail: string | null };
+type Co = { id: string; name: string; isActive: boolean; createdAt: string; plan: string; priceKes: number; subscriptionStatus: string; pendingPayment: string | null; properties: number; units: number; adminEmail: string | null };
 
 /** THE PLATFORM — the system admin's world. Companies are the rows here;
  *  properties and units are what live under them. Dark, ops-room aesthetic:
@@ -41,6 +41,10 @@ export default function PlatformCompaniesPage() {
 
   async function openCompany(id: string) {
     try { setDetail(await api.platformCompany(id)); } catch (e) { flash((e as Error).message); }
+  }
+  async function confirmPayment(id: string) {
+    try { const r = await api.platformConfirmPayment(id) as { message: string }; flash(r.message); await load(); await openCompany(id); }
+    catch (e) { flash((e as Error).message); }
   }
   async function movePlan(id: string, code: string) {
     try { const r = await api.platformChangePlan(id, code) as { message: string }; flash(r.message); await load(); await openCompany(id); }
@@ -83,7 +87,7 @@ export default function PlatformCompaniesPage() {
           <div key={c.id} className={`pf-row ${!c.isActive ? "is-off" : ""}`}>
             <span className="pf-co"><button className="pf-link" onClick={() => openCompany(c.id)}>{c.name}</button></span>
             <span>{c.plan}{c.priceKes > 0 && <em> · {kes(c.priceKes)}/mo</em>}</span>
-            <span><i className={`pf-dot ${c.isActive ? "on" : "off"}`} />{c.isActive ? c.subscriptionStatus : "Suspended"}</span>
+            <span><i className={`pf-dot ${c.isActive ? "on" : "off"}`} />{c.isActive ? c.subscriptionStatus : "Suspended"}{c.pendingPayment && <em title={`M-Pesa ${c.pendingPayment}`}> · paid?</em>}</span>
             <span className="r num">{c.properties}</span>
             <span className="r num">{c.units}</span>
             <span className="pf-mail">{c.adminEmail ?? "—"}</span>
@@ -129,6 +133,18 @@ export default function PlatformCompaniesPage() {
                 <span><i className={`pf-dot ${u.status === "Active" ? "on" : "off"}`} />{u.role}</span>
               </div>
             ))}
+
+            <h3 className="pf-h3">Payment</h3>
+            <p className="pf-mini-dim" style={{ margin: "0 0 10px" }}>
+              {detail.paymentReference
+                ? <>Company says it paid — M-Pesa <b>{detail.paymentReference}</b>{detail.paymentClaimedAt && <> on {new Date(detail.paymentClaimedAt).toLocaleString("en-KE")}</>}. Check your Paybill statement first.</>
+                : detail.status === "Trialing" && detail.trialEndsAt ? <>Trial until {new Date(detail.trialEndsAt).toLocaleDateString("en-KE")}.</>
+                : detail.currentPeriodEnd ? <>Paid until {new Date(detail.currentPeriodEnd).toLocaleDateString("en-KE")}.</>
+                : "No payment on record."}
+            </p>
+            <button className="pf-ghost" onClick={() => confirmPayment(detail.id)}>
+              {detail.paymentReference ? `Confirm ${detail.paymentReference} · +1 month` : "Record payment · +1 month"}
+            </button>
 
             <h3 className="pf-h3">Move plan</h3>
             <div style={{ display: "flex", gap: 8 }}>

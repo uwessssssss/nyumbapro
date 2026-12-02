@@ -251,7 +251,7 @@ public class OwnersController : ControllerBase
         var ownerAlloc = BillingMath.Allocate(ownerInvoices, allNonReversed, await BillingMath.CreditsAsync(_db));
         var waterCollected = ownerInvoices
             .Where(i => i.IssuedAt >= monthStart)
-            .Sum(i => ownerAlloc[i.Id].PaidByType.GetValueOrDefault(ChargeTypes.Water));
+            .Sum(i => BillingMath.PassThroughPaid(ownerAlloc[i.Id]));
         var collected = grossCollected - waterCollected;
 
         // Payout history is whole-portfolio (OwnerPayout carries no property), and

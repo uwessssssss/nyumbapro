@@ -14,7 +14,8 @@ export default function SettingsPage() {
   const { toast, flash } = useToast();
   const [busy, setBusy] = useState(false);
   const [msgs, setMsgs] = useState<OutboundMsg[]>([]);
-  const [sub, setSub] = useState<{ exists: boolean; plan: string; planCode: string; priceKes: number; status: string; trialEndsAt: string | null; unitsUsed: number; unitLimit: number | null; atLimit: boolean } | null>(null);
+  const [sub, setSub] = useState<Awaited<ReturnType<typeof api.subscription>> | null>(null);
+  const [payRef, setPayRef] = useState("");
   const [invites, setInvites] = useState<{ id: string; email: string; fullName: string; role: string; expiresAt: string; token: string }[]>([]);
   const [invForm, setInvForm] = useState({ email: "", fullName: "", role: "Manager" });
   const [charges, setCharges] = useState<{ id: string; name: string; code: string; isRecurring: boolean; defaultAmount: number; isVatApplicable: boolean }[]>([]);
@@ -64,6 +65,13 @@ export default function SettingsPage() {
       const r = await api.changePlan(code) as { message: string };
       setSub(await api.subscription());
       flash(r.message);
+    } catch (e) { flash((e as Error).message); }
+  }
+
+  async function claimPayment() {
+    try {
+      const r = await api.claimSubscriptionPayment(payRef) as { message: string };
+      setPayRef(""); setSub(await api.subscription()); flash(r.message);
     } catch (e) { flash((e as Error).message); }
   }
 
@@ -213,7 +221,7 @@ export default function SettingsPage() {
       </div>
 
       {sub?.exists && (
-        <div className="st-card" style={{ marginTop: 16 }}>
+        <div className="st-card" id="subscription" style={{ marginTop: 16 }}>
           <div className="st-card-head"><h2>Subscription</h2><span className={`st-tag ${sub.status === "Active" ? "st-tag--ok" : "st-tag--warn"}`}>{sub.status}</span></div>
           <div style={{ display: "flex", gap: 20, alignItems: "center", flexWrap: "wrap" }}>
             <div>
@@ -232,6 +240,36 @@ export default function SettingsPage() {
                 <button key={c} className="st-btn st-btn--ghost" onClick={() => switchPlan(c)}>Switch to {c}</button>
               ))}
             </div>
+          </div>
+
+          <div className="st-muted" style={{ fontSize: 12.5, marginTop: 12 }}>
+            {sub.locked ? <span style={{ color: "#8A1F14", fontWeight: 600 }}>{sub.lockReason}</span>
+              : sub.status === "Trialing" && sub.trialEndsAt ? <>Free trial until {new Date(sub.trialEndsAt).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}.</>
+              : sub.currentPeriodEnd ? <>Paid until {new Date(sub.currentPeriodEnd).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}.</>
+              : null}
+          </div>
+
+          <div style={{ marginTop: 14, padding: 14, borderRadius: 12, background: "var(--paper)" }}>
+            {sub.pendingReference ? (
+              <div style={{ fontSize: 13 }}>
+                <span className="st-tag st-tag--warn">Awaiting confirmation</span>{" "}
+                Payment <b style={{ fontFamily: "ui-monospace,monospace" }}>{sub.pendingReference}</b> is being checked — usually within a few hours.
+              </div>
+            ) : (
+              <>
+                <div className="st-strong" style={{ fontSize: 13.5, marginBottom: 6 }}>Pay KES {sub.priceKes.toLocaleString("en-KE")} by M-Pesa</div>
+                <ol style={{ margin: "0 0 10px 18px", padding: 0, fontSize: 12.5, lineHeight: 1.7 }}>
+                  <li>Lipa na M-Pesa → Paybill {sub.paybill ? <b>{sub.paybill}</b> : <i>(number from NyumbaPro support)</i>}</li>
+                  <li>Account: <b>{sub.paybillAccount || "your company name"}</b></li>
+                  <li>Enter the M-Pesa code from the SMS below.</li>
+                </ol>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <input className="st-in" style={{ maxWidth: 220, textTransform: "uppercase", fontFamily: "ui-monospace,monospace" }}
+                    placeholder="e.g. SLK4H7XQ2P" value={payRef} onChange={(e) => setPayRef(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} />
+                  <button className="st-btn" disabled={payRef.length < 8} onClick={claimPayment}>I've paid</button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -260,7 +298,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="st-card" style={{ marginTop: 16 }}>
-        <div className="st-card-head"><h2>Charge types</h2><span className="st-muted" style={{ fontSize: 11.5 }}>the billing catalogue</span></div>
+        <div className="st-card-head"><h2>Charge types</h2><span className="st-muted" style={{ fontSize: 11.5 }}>billed monthly on every occupied unit · VAT added as its own line</span></div>
         {charges.map((c) => (
           <div key={c.id} className="st-row" style={{ display: "grid", gridTemplateColumns: "1.4fr .8fr 1fr .8fr auto", gap: 12, alignItems: "center" }}>
             <span className="st-strong">{c.name}</span>

@@ -241,6 +241,33 @@ app.Use(async (ctx, next) =>
             return;
         }
     }
+    // Subscription gate: an expired trial or unpaid subscription makes the company
+    // read-only for STAFF edits. Never blocks reads, sign-in, the subscription page
+    // (so they can pay), tenant/owner portals, or M-Pesa callbacks (anonymous).
+    if (!app.Environment.IsDevelopment()
+        && ctx.User.Identity?.IsAuthenticated == true
+        && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method) && !HttpMethods.IsOptions(ctx.Request.Method)
+        && !ctx.Request.Path.StartsWithSegments("/api/auth")
+        && !ctx.Request.Path.StartsWithSegments("/api/subscription")
+        && ctx.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value is "Admin" or "Manager" or "Accountant" or "Director"
+        && tenant.TenantId != Guid.Empty && tenant.TenantId != NyumbaPro.Api.Data.DemoSeed.DemoTenantId)
+    {
+        var cache = ctx.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
+        var tid = tenant.TenantId;
+        var gate = await cache.GetOrCreateAsync($"sub-gate:{tid}", async e =>
+        {
+            e.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60);
+            var db = ctx.RequestServices.GetRequiredService<AppDbContext>();
+            var sub = await db.Subscriptions.FirstOrDefaultAsync(x => x.SaasTenantId == tid);
+            return NyumbaPro.Api.Entities.SubscriptionGate.Evaluate(sub, DateTime.UtcNow);
+        });
+        if (gate.Locked)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status402PaymentRequired;
+            await ctx.Response.WriteAsJsonAsync(new { error = gate.Reason + " Settings → Subscription.", code = "subscription_locked" });
+            return;
+        }
+    }
     await next();
 });
 app.UseAuthorization();

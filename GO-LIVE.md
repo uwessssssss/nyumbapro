@@ -26,13 +26,17 @@ Audit of 2 Dec 2026. Fixed items are in git history; this file is what is left.
 - [ ] **HTTPS everywhere.** The login cookie is `Secure` outside Development, so login fails over plain http.
 - [ ] **Backups.** Nightly `pg_dump`, plus one test restore.
 
-## 2 · Decide (business, not code)
+## 2 · How subscriptions work (decided 3 Dec 2026)
 
-- [ ] **Trials never expire.** `TrialEndsAt` is stored and shown but nothing enforces it.
-      Choose between read-only after expiry and a reminder banner only.
-- [ ] **How you collect SaaS fees.** Today only the SuperAdmin can activate a plan (manually, after payment).
-- [ ] **Custom charge types** (Settings → Charge types) are stored but never billed. Only Rent,
-      Service charge, Water and Penalty go on invoices. Wire them in or hide the screen.
+- **Trial ends → read-only.** Staff can still log in, view everything and export. Tenant and owner
+  portals and M-Pesa rent callbacks keep working. Only staff edits return 402 until payment.
+- **Paid plans get 7 days' grace** after the period end, then go read-only the same way.
+- **Payment = Paybill + manual confirm.** The company pays your `PLATFORM_PAYBILL` and types the
+  M-Pesa code on Settings → Subscription. You check your statement, then Platform → Companies →
+  company → **Confirm** (+1 month, counted from the old end date if they paid early).
+- **Custom charge types are billed.** Every recurring type with an amount goes on every invoice.
+  VAT-able ones get a separate VAT line (posted to VAT payable, not income). Water, VAT and custom
+  charges are excluded from owner payouts.
 
 ## 3 · Known limits (fine at launch)
 
