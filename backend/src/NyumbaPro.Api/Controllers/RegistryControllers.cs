@@ -92,6 +92,7 @@ public class GuarantorsController : ControllerBase
     [HttpPost("{id:guid}/verify")]
     public async Task<ActionResult> Verify(Guid tenantRecordId, Guid id)
     {
+        if (!await User.CanSeeEntityAsync(_db, "guarantor", id)) return NotFound(new { error = "Not found." });
         var g = await _db.Guarantors.FirstOrDefaultAsync(x => x.Id == id);
         if (g is null) return NotFound(new { error = "Not found." });
         g.IsVerified = true; await _db.SaveChangesAsync();
@@ -101,6 +102,7 @@ public class GuarantorsController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult> Delete(Guid tenantRecordId, Guid id)
     {
+        if (!await User.CanSeeEntityAsync(_db, "guarantor", id)) return NotFound(new { error = "Not found." });
         var g = await _db.Guarantors.FirstOrDefaultAsync(x => x.Id == id);
         if (g is null) return NotFound(new { error = "Not found." });
         _db.Guarantors.Remove(g); await _db.SaveChangesAsync();
@@ -146,6 +148,8 @@ public class InspectionsController : ControllerBase
     [HttpPost("{id:guid}/complete")]
     public async Task<ActionResult> Complete(Guid id, CompleteInspection dto)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "inspection", id)) return NotFound(new { error = "Not found." });
         var i = await _db.Inspections.FirstOrDefaultAsync(x => x.Id == id);
         if (i is null) return NotFound(new { error = "Not found." });
         i.Status = "Completed"; i.Findings = dto.Findings; await _db.SaveChangesAsync();
@@ -185,6 +189,8 @@ public class KeyRegisterController : ControllerBase
     [HttpPost("{id:guid}/return")]
     public async Task<ActionResult> Return(Guid id)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "key", id)) return NotFound(new { error = "Not found." });
         var k = await _db.KeyRegisters.FirstOrDefaultAsync(x => x.Id == id);
         if (k is null) return NotFound(new { error = "Not found." });
         k.Status = "Returned"; k.ReturnedAt = DateTime.UtcNow; await _db.SaveChangesAsync();

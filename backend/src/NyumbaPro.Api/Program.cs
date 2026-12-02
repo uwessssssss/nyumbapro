@@ -1,4 +1,7 @@
 using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -15,6 +18,7 @@ var cfg = builder.Configuration;
 
 // ---- Multi-tenancy ----
 builder.Services.AddScoped<ITenantContext, TenantContext>();
+builder.Services.AddMemoryCache();
 
 // ---- Database ----
 // PostgreSQL when a connection string is configured (env var or appsettings),
@@ -130,7 +134,50 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
         || (builder.Environment.IsDevelopment() && Uri.TryCreate(origin, UriKind.Absolute, out var u) && u.Host == "localhost"))
      .AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
+// ---- Rate limits ----
+// Login, sign-up and invite acceptance had no limit at all: a script could try
+// passwords forever. "auth" allows 10 attempts a minute per IP; every other API
+// call shares a generous 600/minute per IP so one runaway client can't starve the rest.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = async (ctx, ct) =>
+    {
+        ctx.HttpContext.Response.Headers.RetryAfter = "60";
+        await ctx.HttpContext.Response.WriteAsJsonAsync(new { error = "Too many attempts. Wait a minute and try again." }, ct);
+    };
+    o.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+});
+
+// Behind a host's load balancer (Render, Fly, nginx) the client IP and HTTPS
+// arrive in X-Forwarded-* headers. Without this, every user shares the proxy's IP
+// (one rate-limit bucket for the whole country) and HTTPS looks like HTTP.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardLimit = 1;
+    o.KnownNetworks.Clear(); o.KnownProxies.Clear();
+});
+
 var app = builder.Build();
+
+app.UseForwardedHeaders();
+// Baseline browser protections on every response.
+app.Use(async (ctx, next) =>
+{
+    var h = ctx.Response.Headers;
+    h["X-Content-Type-Options"] = "nosniff";
+    h["X-Frame-Options"] = "DENY";
+    h["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    if (!app.Environment.IsDevelopment()) h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+    await next();
+});
 
 // ---- Create schema (Postgres) + seed demo data ----
 using (var scope = app.Services.CreateScope())
@@ -162,6 +209,7 @@ app.UseSwaggerUI(c =>
 }
 
 app.UseCors();
+app.UseRateLimiter();
 
 // ---- Tenant resolution from the JWT (after auth) ----
 app.UseAuthentication();
@@ -169,7 +217,30 @@ app.Use(async (ctx, next) =>
 {
     var tenant = ctx.RequestServices.GetRequiredService<ITenantContext>();
     var claim = ctx.User.FindFirst("tenant_id")?.Value;
-    tenant.Set(Guid.TryParse(claim, out var id) ? id : DemoSeed.DemoTenantId);
+    // No login → NO company. This used to fall back to the demo company, so every
+    // anonymous request (including M-Pesa callbacks) ran inside "Acacia" — on a real
+    // server that company doesn't exist and Paybill payments vanished into it.
+    tenant.Set(Guid.TryParse(claim, out var id) ? id : Guid.Empty);
+
+    // A deactivated user's 12-hour token must stop working now, not at expiry.
+    // Checked against the database, cached for 60 seconds per user.
+    if (ctx.User.Identity?.IsAuthenticated == true && Guid.TryParse(ctx.User.FindFirst("sub")?.Value, out var uid))
+    {
+        var cache = ctx.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
+        var active = await cache.GetOrCreateAsync($"user-active:{uid}", async e =>
+        {
+            e.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60);
+            var db = ctx.RequestServices.GetRequiredService<AppDbContext>();
+            return await db.AppUsers.IgnoreQueryFilters().AnyAsync(u => u.Id == uid && u.Status == NyumbaPro.Api.Entities.AppUserStatus.Active);
+        });
+        if (!active)
+        {
+            ctx.Response.Cookies.Delete("np_token", new CookieOptions { Path = "/" });
+            ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await ctx.Response.WriteAsJsonAsync(new { error = "Your account has been deactivated. Contact your administrator." });
+            return;
+        }
+    }
     await next();
 });
 app.UseAuthorization();

@@ -49,6 +49,8 @@ public class PropertiesController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<PropertyDto>> Get(Guid id)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "property", id)) return NotFound(new { error = "Not found." });
         var scope = User.ScopedPropertyIds();
         if (scope is not null && !scope.Contains(id)) return NotFound(new { error = "Property not found." });
         var p = await _db.Properties.Where(x => x.Id == id)
@@ -161,6 +163,8 @@ public class PropertiesController : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<ActionResult> Update(Guid id, PropertyUpsert dto)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "property", id)) return NotFound(new { error = "Not found." });
         var p = await _db.Properties.FirstOrDefaultAsync(x => x.Id == id);
         if (p is null) return NotFound(new { error = "Property not found." });
         p.Name = dto.Name.Trim();
@@ -271,6 +275,8 @@ public class UnitsController : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<ActionResult> Update(Guid id, UnitUpsert dto)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "unit", id)) return NotFound(new { error = "Not found." });
         var u = await _db.Units.FirstOrDefaultAsync(x => x.Id == id);
         if (u is null) return NotFound(new { error = "Unit not found." });
 
@@ -294,6 +300,8 @@ public class UnitsController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<DeleteResult>> Delete(Guid id)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "unit", id)) return NotFound(new { error = "Not found." });
         var u = await _db.Units.Include(x => x.Leases).FirstOrDefaultAsync(x => x.Id == id);
         if (u is null) return NotFound(new { error = "Unit not found." });
         if (u.Leases.Any(l => l.IsActive))

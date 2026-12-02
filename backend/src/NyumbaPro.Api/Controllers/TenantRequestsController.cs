@@ -73,6 +73,8 @@ public class TenantRequestsController : ControllerBase
     [HttpPost("renewals/{id:guid}/approve")]
     public async Task<ActionResult> ApproveRenewal(Guid id, RenewalDecision dto)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "renewal", id)) return NotFound(new { error = "Not found." });
         var r = await _db.LeaseRenewalRequests.FirstOrDefaultAsync(x => x.Id == id);
         if (r is null) return NotFound(new { error = "Renewal request not found." });
         if (r.Status != "Pending") return BadRequest(new { error = $"This request is already {r.Status.ToLower()}." });
@@ -90,6 +92,8 @@ public class TenantRequestsController : ControllerBase
     [HttpPost("renewals/{id:guid}/decline")]
     public async Task<ActionResult> DeclineRenewal(Guid id, RenewalDecision dto)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "renewal", id)) return NotFound(new { error = "Not found." });
         var r = await _db.LeaseRenewalRequests.FirstOrDefaultAsync(x => x.Id == id);
         if (r is null) return NotFound(new { error = "Renewal request not found." });
         if (r.Status != "Pending") return BadRequest(new { error = $"This request is already {r.Status.ToLower()}." });
@@ -133,6 +137,8 @@ public class TenantRequestsController : ControllerBase
     [HttpPost("messages/{id:guid}/reply")]
     public async Task<ActionResult> Reply(Guid id, ReplyDto dto)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "tenantmessage", id)) return NotFound(new { error = "Not found." });
         if (string.IsNullOrWhiteSpace(dto.Reply)) return BadRequest(new { error = "Write a reply first." });
         var m = await _db.TenantMessages.FirstOrDefaultAsync(x => x.Id == id);
         if (m is null) return NotFound(new { error = "Message not found." });
@@ -150,6 +156,8 @@ public class TenantRequestsController : ControllerBase
     [HttpPost("messages/{id:guid}/close")]
     public async Task<ActionResult> Close(Guid id)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "tenantmessage", id)) return NotFound(new { error = "Not found." });
         var m = await _db.TenantMessages.FirstOrDefaultAsync(x => x.Id == id);
         if (m is null) return NotFound(new { error = "Message not found." });
         m.Status = "Closed";

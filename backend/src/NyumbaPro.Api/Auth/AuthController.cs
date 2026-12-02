@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Collections.Concurrent;
 
 namespace NyumbaPro.Api.Auth;
 
@@ -15,12 +17,29 @@ public class AuthController : ControllerBase
     public record LoginRequest(string Email, string Password, Guid? CompanyId = null);
 
     /// <summary>Log in. On success, sets an httpOnly JWT cookie and returns the role.</summary>
+    // Per-ACCOUNT lockout on top of the per-IP rate limit: 5 wrong passwords lock
+    // the email for 15 minutes, so spreading a guessing attack across many IPs
+    // doesn't help. In-memory: resets on restart and isn't shared across servers,
+    // which is acceptable for a single instance; move to Redis when you scale out.
+    private static readonly ConcurrentDictionary<string, (int Fails, DateTime Until)> _fails = new();
+
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("login")]
     public async Task<ActionResult> Login(LoginRequest req)
     {
-        var result = await _auth.LoginAsync(req.Email, req.Password, req.CompanyId);
-        if (result is null) return Unauthorized(new { error = "Invalid email or password." });
+        var key = (req.Email ?? "").Trim().ToLowerInvariant();
+        if (_fails.TryGetValue(key, out var f) && f.Until > DateTime.UtcNow)
+            return StatusCode(429, new { error = $"Too many wrong passwords. Try again after {f.Until.ToLocalTime():HH:mm}, or reset your password." });
+
+        var result = await _auth.LoginAsync(req.Email ?? "", req.Password ?? "", req.CompanyId);
+        if (result is null)
+        {
+            var n = _fails.AddOrUpdate(key, _ => (1, DateTime.MinValue), (_, v) => (v.Fails + 1, v.Until));
+            if (n.Fails >= 5) _fails[key] = (0, DateTime.UtcNow.AddMinutes(15));
+            return Unauthorized(new { error = "Invalid email or password." });
+        }
+        _fails.TryRemove(key, out _);
 
         // Multi-company person, no company chosen yet → send the picker (no cookie).
         if (result.NeedsCompanySelection)

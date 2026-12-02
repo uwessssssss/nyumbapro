@@ -316,7 +316,7 @@ export default function TenantDetail() {
                 {docs.map((d) => (
                   <div key={d.id} className="st-row td-kyc">
                     <span className="st-strong">{d.fileName}</span>
-                    <a href={d.url} target="_blank" rel="noreferrer" style={{ color: "var(--teal)", fontSize: 12.5, overflow: "hidden", textOverflow: "ellipsis" }}>Open link ↗</a>
+                    <a href={/^https?:\/\//i.test(d.url) ? d.url : undefined} target="_blank" rel="noreferrer noopener" style={{ color: "var(--teal)", fontSize: 12.5, overflow: "hidden", textOverflow: "ellipsis" }}>Open link ↗</a>
                     <span className="st-muted" style={{ fontSize: 12 }}>{day(d.uploadedAt)}</span>
                     <span className="st-r">{role === "Admin" && <button className="st-btn st-btn--ghost" onClick={() => run(() => api.deleteDocument(d.id))}>Remove</button>}</span>
                   </div>

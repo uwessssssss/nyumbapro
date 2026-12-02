@@ -82,6 +82,8 @@ public class TenantsController : ControllerBase
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<TenantDto>> Get(Guid id)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "tenant", id)) return NotFound(new { error = "Not found." });
         var t = await _db.Tenants.Where(x => x.Id == id)
             .Select(x => new TenantDto(x.Id, x.FullName, x.Phone, x.Email, x.PaymentScore,
                 x.Leases.Where(l => l.IsActive).Select(l => l.Unit!.UnitNumber).FirstOrDefault(),
@@ -105,6 +107,8 @@ public class TenantsController : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<ActionResult> Update(Guid id, TenantUpsert dto)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "tenant", id)) return NotFound(new { error = "Not found." });
         var t = await _db.Tenants.FirstOrDefaultAsync(x => x.Id == id);
         if (t is null) return NotFound(new { error = "Tenant not found." });
         t.FullName = dto.FullName.Trim(); t.Phone = dto.Phone.Trim(); t.Email = dto.Email?.Trim(); t.NationalId = dto.NationalId?.Trim();
@@ -116,6 +120,8 @@ public class TenantsController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<DeleteResult>> Delete(Guid id)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "tenant", id)) return NotFound(new { error = "Not found." });
         var t = await _db.Tenants.Include(x => x.Leases).FirstOrDefaultAsync(x => x.Id == id);
         if (t is null) return NotFound(new { error = "Tenant not found." });
         if (t.Leases.Any(l => l.IsActive))
@@ -416,6 +422,8 @@ public class ExpensesController : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<ActionResult> Update(Guid id, ExpenseUpsert dto)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "expense", id)) return NotFound(new { error = "Not found." });
         var e = await _db.Expenses.FirstOrDefaultAsync(x => x.Id == id);
         if (e is null) return NotFound(new { error = "Expense not found." });
         if (e.Status != "Draft") return Conflict(new { error = "Posted expense can't be edited. Reverse it instead." });
@@ -456,6 +464,8 @@ public class ExpensesController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<DeleteResult>> Delete(Guid id)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "expense", id)) return NotFound(new { error = "Not found." });
         var e = await _db.Expenses.FirstOrDefaultAsync(x => x.Id == id);
         if (e is null) return NotFound(new { error = "Expense not found." });
         if (e.Status != "Draft") return Conflict(new DeleteResult(false, "Posted expense — reverse it rather than delete."));

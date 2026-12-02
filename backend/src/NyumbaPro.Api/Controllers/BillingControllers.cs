@@ -541,6 +541,8 @@ public class ExportController : ControllerBase
     {
         var tenant = await _db.Tenants.FirstOrDefaultAsync(t => t.Id == tenantId);
         if (tenant is null) return NotFound(new { error = "Tenant not found." });
+        // The on-screen statement was manager-scoped; the download wasn't.
+        if (!await User.CanSeeTenantAsync(_db, tenantId)) return NotFound(new { error = "Tenant not found." });
 
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
         var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();

@@ -44,6 +44,7 @@ public class FilesController : ControllerBase
     public async Task<ActionResult> Upload(UploadDto dto)
     {
         if (!Kinds.Contains(dto.EntityKind)) return BadRequest(new { error = $"Can't attach to '{dto.EntityKind}'." });
+        if (!await User.CanSeeEntityAsync(_db, dto.EntityKind, dto.EntityId)) return Forbid();
         if (string.IsNullOrWhiteSpace(dto.FileName)) return BadRequest(new { error = "The file needs a name." });
         if (!Allowed.Contains(dto.ContentType ?? ""))
             return BadRequest(new { error = $"{dto.ContentType} isn't allowed. Use an image, a PDF, a Word/Excel file, or CSV." });
@@ -82,6 +83,8 @@ public class FilesController : ControllerBase
     [Authorize(Roles = Rbac.StaffAndDirector)]
     public async Task<object> List([FromQuery] string entityKind, [FromQuery] Guid entityId)
     {
+        // ID scans and payslips: a scoped Manager sees only their own buildings' files.
+        if (!await User.CanSeeEntityAsync(_db, entityKind, entityId)) return new { items = Array.Empty<object>() };
         var items = await _db.Attachments
             .Where(a => a.EntityKind == entityKind && a.EntityId == entityId)
             .OrderByDescending(a => a.UploadedAt)
@@ -97,6 +100,7 @@ public class FilesController : ControllerBase
     {
         var a = await _db.Attachments.FirstOrDefaultAsync(x => x.Id == id);
         if (a is null) return NotFound(new { error = "File not found." });
+        if (!await User.CanSeeEntityAsync(_db, a.EntityKind, a.EntityId)) return NotFound(new { error = "File not found." });
         return File(a.Data, a.ContentType, a.FileName);
     }
 

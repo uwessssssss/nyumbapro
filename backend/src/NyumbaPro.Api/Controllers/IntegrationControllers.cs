@@ -62,7 +62,7 @@ public class MpesaController : ControllerBase
     }
 
     public record C2bPayload(string TransID, decimal TransAmount, string MSISDN,
-        string BillRefNumber, string? FirstName, string? LastName);
+        string BillRefNumber, string? FirstName, string? LastName, string? BusinessShortCode = null);
 
     /// <summary>Safaricom C2B confirmation URL — public, server-to-server.</summary>
     [AllowAnonymous]
@@ -109,7 +109,11 @@ public class MpesaController : ControllerBase
     private bool CallbackAuthentic()
     {
         var expected = _cfg["Daraja:CallbackSecret"];
-        if (string.IsNullOrWhiteSpace(expected)) return true;   // not configured → open
+        // Unconfigured used to mean OPEN: anyone who knew a company's Paybill (it's
+        // shown to every tenant) could post a fake confirmation and clear any
+        // tenant's arrears. Now unconfigured is open only on a developer laptop.
+        if (string.IsNullOrWhiteSpace(expected))
+            return HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment();
 
         var supplied = Request.Query["s"].ToString();
         if (string.IsNullOrWhiteSpace(supplied))
@@ -125,6 +129,23 @@ public class MpesaController : ControllerBase
 
     private async Task<string> IngestC2b(C2bPayload dto)
     {
+        // A callback arrives with no login, so it has no company. Find it from the
+        // Paybill/Till Safaricom says the money went to. (Simulations from a logged-in
+        // user already have their company.)
+        var tenantCtx = HttpContext.RequestServices.GetRequiredService<Tenancy.ITenantContext>();
+        if (tenantCtx.TenantId == Guid.Empty)
+        {
+            var code = dto.BusinessShortCode?.Trim();
+            var owner = string.IsNullOrEmpty(code) ? null : await _db.CompanySettings.IgnoreQueryFilters()
+                .Where(c => c.MpesaPaybill == code || c.MpesaTill == code).Select(c => (Guid?)c.TenantId).FirstOrDefaultAsync();
+            if (owner is null)
+            {
+                _log.LogWarning("[C2B] {Trans}: no company uses shortcode {Code} — not ingested", dto.TransID, code);
+                return "UnknownShortCode";
+            }
+            tenantCtx.Set(owner.Value);
+        }
+
         // Idempotency. Safaricom re-sends a callback when it doesn't get a timely
         // acknowledgement, so without this the SAME payment is ingested twice in
         // ordinary operation — the tenant is credited twice and the books overstate

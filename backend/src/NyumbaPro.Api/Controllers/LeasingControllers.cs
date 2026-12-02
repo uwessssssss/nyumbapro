@@ -112,6 +112,7 @@ public class LeasingController : ControllerBase
     public async Task<ActionResult> Convert(Guid id,
         [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] ConvertTerms? terms)
     {
+        if (!await User.CanSeeEntityAsync(_db, "lead", id)) return NotFound(new { error = "Not found." });
         var lead = await _db.Leads.FirstOrDefaultAsync(l => l.Id == id);
         if (lead is null) return NotFound(new { error = "Lead not found." });
         if (lead.Status == "Converted") return Conflict(new { error = "Already converted." });
@@ -159,6 +160,8 @@ public class LeasingController : ControllerBase
     [HttpPost("leads/{id:guid}/lost")]
     public async Task<ActionResult> Lost(Guid id)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "lead", id)) return NotFound(new { error = "Not found." });
         var lead = await _db.Leads.FirstOrDefaultAsync(l => l.Id == id);
         if (lead is null) return NotFound(new { error = "Lead not found." });
         lead.Status = "Lost";
@@ -202,6 +205,8 @@ public class KycController : ControllerBase
     [HttpPost("{id:guid}/verify")]
     public async Task<ActionResult> Verify(Guid id)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "kyc", id)) return NotFound(new { error = "Not found." });
         var k = await _db.KycDocuments.FirstOrDefaultAsync(x => x.Id == id);
         if (k is null) return NotFound(new { error = "Document not found." });
         k.Status = "Verified";

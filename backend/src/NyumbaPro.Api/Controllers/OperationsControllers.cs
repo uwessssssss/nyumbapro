@@ -57,6 +57,7 @@ public class LeasesController : ControllerBase
     public async Task<ActionResult> Create(LeaseCreate dto)
     {
         if (dto.EndDate <= dto.StartDate) return BadRequest(new { error = "End date must be after start." });
+        if (!await User.CanSeeEntityAsync(_db, "unit", dto.UnitId)) return NotFound(new { error = "Unit not found." });
         if (dto.RentKes <= 0) return BadRequest(new { error = "Monthly rent must be more than zero." });
         if (dto.DepositKes < 0 || (dto.UtilityDepositKes ?? 0) < 0) return BadRequest(new { error = "A deposit can't be negative." });
         if (!Enum.TryParse<OccupancyType>(dto.OccupancyType, true, out var occ))
@@ -90,6 +91,7 @@ public class LeasesController : ControllerBase
     [HttpPost("{id:guid}/terminate")]
     public async Task<ActionResult> TerminateLease(Guid id, Terminate dto)
     {
+        if (!await User.CanSeeEntityAsync(_db, "lease", id)) return NotFound(new { error = "Lease not found." });
         var l = await _db.Leases.FirstOrDefaultAsync(x => x.Id == id);
         if (l is null) return NotFound(new { error = "Lease not found." });
         if (!l.IsActive) return Conflict(new { error = "Already ended." });
@@ -122,6 +124,7 @@ public class LeasesController : ControllerBase
     [HttpPost("{id:guid}/renew")]
     public async Task<ActionResult> Renew(Guid id, Renewal dto)
     {
+        if (!await User.CanSeeEntityAsync(_db, "lease", id)) return NotFound(new { error = "Lease not found." });
         if (dto.Months is < 1 or > 60) return BadRequest(new { error = "Renewal must be 1–60 months." });
         var l = await _db.Leases.Include(x => x.Tenant).Include(x => x.Unit).FirstOrDefaultAsync(x => x.Id == id);
         if (l is null) return NotFound(new { error = "Lease not found." });
@@ -153,6 +156,7 @@ public class LeasesController : ControllerBase
     [Authorize(Roles = Rbac.Finance)]
     public async Task<ActionResult> ReviewRent(Guid id, RentReview dto)
     {
+        if (!await User.CanSeeEntityAsync(_db, "lease", id)) return NotFound(new { error = "Lease not found." });
         if (dto.NewRentKes <= 0) return BadRequest(new { error = "Rent must be positive." });
         if (string.IsNullOrWhiteSpace(dto.Reason)) return BadRequest(new { error = "A reason is required for the audit trail." });
         var l = await _db.Leases.Include(x => x.Tenant).Include(x => x.Unit).FirstOrDefaultAsync(x => x.Id == id);
@@ -175,6 +179,7 @@ public class LeasesController : ControllerBase
     [HttpGet("{id:guid}/move-out-preview")]
     public async Task<ActionResult> MoveOutPreview(Guid id)
     {
+        if (!await User.CanSeeEntityAsync(_db, "lease", id)) return NotFound(new { error = "Lease not found." });
         var l = await _db.Leases.Include(x => x.Tenant).Include(x => x.Unit).FirstOrDefaultAsync(x => x.Id == id);
         if (l is null) return NotFound(new { error = "Lease not found." });
         var deposits = await _db.Deposits.Where(d => d.LeaseId == id && d.Status == "Held").ToListAsync();
@@ -199,6 +204,7 @@ public class LeasesController : ControllerBase
     [HttpPost("{id:guid}/move-out")]
     public async Task<ActionResult> MoveOut(Guid id)
     {
+        if (!await User.CanSeeEntityAsync(_db, "lease", id)) return NotFound(new { error = "Lease not found." });
         var l = await _db.Leases.Include(x => x.Tenant).Include(x => x.Unit).FirstOrDefaultAsync(x => x.Id == id);
         if (l is null) return NotFound(new { error = "Lease not found." });
         if (!l.IsActive) return Conflict(new { error = "Lease already ended." });
@@ -1574,6 +1580,8 @@ public class MaintenanceController : ControllerBase
     [HttpPost("{id:guid}/assign")]
     public async Task<ActionResult> Assign(Guid id, AssignRequest req)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "maintenance", id)) return NotFound(new { error = "Not found." });
         var m = await _db.MaintenanceRequests.FirstOrDefaultAsync(x => x.Id == id);
         if (m is null) return NotFound(new { error = "Request not found." });
         if (string.IsNullOrWhiteSpace(req.VendorName)) return BadRequest(new { error = "Pick a vendor." });
@@ -1586,6 +1594,8 @@ public class MaintenanceController : ControllerBase
     [HttpPost("{id:guid}/done")]
     public async Task<ActionResult> Done(Guid id)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "maintenance", id)) return NotFound(new { error = "Not found." });
         var m = await _db.MaintenanceRequests.FirstOrDefaultAsync(x => x.Id == id);
         if (m is null) return NotFound(new { error = "Request not found." });
         m.Status = "Done";

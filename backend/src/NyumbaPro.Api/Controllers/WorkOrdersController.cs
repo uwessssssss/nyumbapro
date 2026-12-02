@@ -90,6 +90,8 @@ public class WorkOrdersController : ControllerBase
     [Authorize(Roles = Rbac.PropertyOps)]
     public async Task<ActionResult> Triage(Guid id, TriageDto dto)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "maintenance", id)) return NotFound(new { error = "Not found." });
         var m = await _db.MaintenanceRequests.FirstOrDefaultAsync(x => x.Id == id);
         if (m is null) return NotFound(new { error = "Request not found." });
         if (m.Status is "Closed" or "Cancelled") return BadRequest(new { error = "That job is already closed." });
@@ -215,6 +217,8 @@ public class WorkOrdersController : ControllerBase
     [Authorize(Roles = Rbac.PropertyOps)]
     public async Task<ActionResult> Cancel(Guid id, [FromBody] CancelDto dto)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "maintenance", id)) return NotFound(new { error = "Not found." });
         var m = await _db.MaintenanceRequests.FirstOrDefaultAsync(x => x.Id == id);
         if (m is null) return NotFound(new { error = "Request not found." });
         m.Status = "Cancelled";

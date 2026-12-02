@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using NyumbaPro.Api.Auth;
 using NyumbaPro.Api.Data;
@@ -75,6 +76,7 @@ public class SignupController : ControllerBase
     public record SignupRequest(string CompanyName, string AdminName, string Email, string Password, string PlanCode);
 
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost]
     public async Task<ActionResult> Signup(SignupRequest req)
     {
@@ -157,6 +159,7 @@ public class InvitesController : ControllerBase
     public record AcceptRequest(string Token, string Password);
 
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("accept")]
     public async Task<ActionResult> Accept(AcceptRequest req)
     {
@@ -324,7 +327,8 @@ public class ConsentController : ControllerBase
     public ConsentController(AppDbContext db) => _db = db;
 
     [HttpGet("{subjectType}/{subjectId:guid}")]
-    public async Task<object> ForSubject(string subjectType, Guid subjectId) => new
+    public async Task<object> ForSubject(string subjectType, Guid subjectId) => !await User.CanSeeEntityAsync(_db, subjectType, subjectId)
+        ? new { items = Array.Empty<object>() } : new
     {
         items = await _db.ConsentRecords
             .Where(c => c.SubjectType == subjectType && c.SubjectId == subjectId)
@@ -339,6 +343,7 @@ public class ConsentController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(dto.ScopeText))
             return BadRequest(new { error = "Store the exact scope wording shown — that's what makes consent defensible." });
+        if (!await User.CanSeeEntityAsync(_db, dto.SubjectType, dto.SubjectId)) return Forbid();
         var c = new ConsentRecord { SubjectType = dto.SubjectType, SubjectId = dto.SubjectId, Method = dto.Method, ScopeText = dto.ScopeText.Trim() };
         _db.ConsentRecords.Add(c);
         await _db.SaveChangesAsync();

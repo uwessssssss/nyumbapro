@@ -300,6 +300,12 @@ public class AppDbContext : DbContext
     {
         foreach (var e in ChangeTracker.Entries<ITenantOwned>())
             if (e.State == EntityState.Added && e.Entity.TenantId == Guid.Empty)
+            {
+                // A company-owned row with no company is unreachable by anyone and
+                // pollutes every count. Refuse it loudly instead of writing an orphan.
+                if (CurrentTenantId == Guid.Empty)
+                    throw new InvalidOperationException($"Refusing to save a {e.Entity.GetType().Name} with no company — no tenant context was set.");
                 e.Entity.TenantId = CurrentTenantId;
+            }
     }
 }

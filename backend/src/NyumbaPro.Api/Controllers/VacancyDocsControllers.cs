@@ -53,6 +53,8 @@ public class VacanciesController : ControllerBase
     [HttpPost("{id:guid}/assign-broker")]
     public async Task<ActionResult> AssignBrokerToVacancy(Guid id, AssignBroker dto)
     {
+        // Manager scope on single records — lists were scoped, actions by id were not.
+        if (!await User.CanSeeEntityAsync(_db, "vacancy", id)) return NotFound(new { error = "Not found." });
         var v = await _db.Vacancies.FirstOrDefaultAsync(x => x.Id == id);
         if (v is null) return NotFound(new { error = "Vacancy not found." });
         if (!await _db.Brokers.AnyAsync(b => b.Id == dto.BrokerId)) return NotFound(new { error = "Broker not found." });
@@ -74,7 +76,8 @@ public class DocumentsController : ControllerBase
     public DocumentsController(AppDbContext db) => _db = db;
 
     [HttpGet("{entityType}/{entityId:guid}")]
-    public async Task<object> ForEntity(string entityType, Guid entityId) => new
+    public async Task<object> ForEntity(string entityType, Guid entityId) => !await User.CanSeeEntityAsync(_db, entityType, entityId)
+        ? new { items = Array.Empty<object>() } : new
     {
         items = await _db.Documents.Where(d => d.EntityType == entityType && d.EntityId == entityId)
             .OrderByDescending(d => d.UploadedAt)
@@ -86,6 +89,11 @@ public class DocumentsController : ControllerBase
     [HttpPost]
     public async Task<ActionResult> Add(DocUpsert dto)
     {
+        // Only real web links. A "javascript:" URL stored here would run in the
+        // browser of whichever staff member clicked "Open link".
+        if (!Uri.TryCreate(dto.Url?.Trim(), UriKind.Absolute, out var u) || (u.Scheme != "https" && u.Scheme != "http"))
+            return BadRequest(new { error = "Use a full web link starting with https://." });
+        if (!await User.CanSeeEntityAsync(_db, dto.EntityType, dto.EntityId)) return Forbid();
         var d = new Document { EntityType = dto.EntityType, EntityId = dto.EntityId, FileName = dto.FileName.Trim(), Url = dto.Url.Trim() };
         _db.Documents.Add(d); await _db.SaveChangesAsync();
         return Ok(new { id = d.Id, message = "Document attached." });
@@ -96,6 +104,7 @@ public class DocumentsController : ControllerBase
     {
         var d = await _db.Documents.FirstOrDefaultAsync(x => x.Id == id);
         if (d is null) return NotFound(new { error = "Not found." });
+        if (!await User.CanSeeEntityAsync(_db, d.EntityType, d.EntityId)) return NotFound(new { error = "Not found." });
         _db.Documents.Remove(d); await _db.SaveChangesAsync();
         return Ok(new { message = "Removed." });
     }
