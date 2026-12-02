@@ -266,7 +266,10 @@ public class AppDbContext : DbContext
         b.Entity<Subscription>().HasIndex(x => x.SaasTenantId).IsUnique();               // one subscription per company
         b.Entity<TaxProfile>().HasIndex(x => new { x.TenantId, x.OwnerId }).IsUnique();  // one tax profile per owner
         b.Entity<MriReturn>().HasIndex(x => new { x.OwnerId, x.Period }).IsUnique();     // one return per owner per month
-        b.Entity<Payment>().HasIndex(x => x.PaidAt);                                     // ledger scans
+        b.Entity<Payment>().HasIndex(x => x.PaidAt);
+        b.Entity<Payment>().HasIndex(x => x.TenantRecordId);                             // statements, balances
+        b.Entity<CreditNote>().HasIndex(x => x.InvoiceId);
+        b.Entity<WriteOff>().HasIndex(x => x.InvoiceId);                                     // ledger scans
         b.Entity<AuditLog>().HasIndex(x => x.CreatedAt);
         b.Entity<Deposit>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         b.Entity<Block>().HasQueryFilter(e => e.TenantId == CurrentTenantId);

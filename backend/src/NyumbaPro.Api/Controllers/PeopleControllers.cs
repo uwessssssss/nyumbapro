@@ -70,8 +70,8 @@ public class TenantsController : ControllerBase
 
     private async Task<Dictionary<Guid, decimal>> BalancesAsync(HashSet<Guid> ids, List<Guid>? scope)
     {
-        var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
-        var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
+        var invoices = await _db.Invoices.Include(i => i.Lines).Where(i => ids.Contains(i.TenantRecordId)).ToListAsync();
+        var payments = await _db.Payments.Where(p => !p.IsReversed && ids.Contains(p.TenantRecordId)).ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var owed = invoices
             .Where(i => ids.Contains(i.TenantRecordId) && (scope == null || scope.Contains(i.PropertyId)))
