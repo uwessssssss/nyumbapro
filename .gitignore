@@ -1,0 +1,20 @@
+# dependencies & builds
+node_modules/
+.next/
+out/
+bin/
+obj/
+*.tsbuildinfo
+# secrets — never commit real keys
+.env
+.env.*
+!.env.example
+appsettings.Production.json
+appsettings.*.local.json
+*.pfx
+*.pem
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+*.log

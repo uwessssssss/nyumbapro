@@ -1,0 +1,27 @@
+# One-command local PostgreSQL for NyumbaPro.
+#   docker compose up -d
+# Then point the backend at it:
+#   DATABASE_URL=postgres://nyumba:nyumba@localhost:5432/nyumbapro
+#
+# Data lives in the named volume `nyumba_pgdata` and survives `down`/`up`.
+# Wipe it with:  docker compose down -v
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: nyumbapro-db
+    environment:
+      POSTGRES_USER: nyumba
+      POSTGRES_PASSWORD: nyumba
+      POSTGRES_DB: nyumbapro
+    ports:
+      - "5432:5432"
+    volumes:
+      - nyumba_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nyumba -d nyumbapro"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  nyumba_pgdata:

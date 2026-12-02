@@ -1,0 +1,347 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using NyumbaPro.Api.Auth;
+using NyumbaPro.Api.Data;
+using NyumbaPro.Api.Integrations.Comms;
+using NyumbaPro.Api.Entities;
+
+namespace NyumbaPro.Api.Controllers;
+
+// ═══════════════════════════════════════════════════════════════════════
+// Platform modules ported from the companion SaaS build.
+// ═══════════════════════════════════════════════════════════════════════
+
+/// <summary>
+/// Kenya rental tax parameters. Every rate is configurable because KRA changes
+/// them (MRI moved 10% → 7.5% in Jan 2024). NOT tax advice — values must be
+/// confirmed by a registered tax agent. Verify against kra.go.ke and the
+/// current Finance Act.
+/// </summary>
+public static class KenyaTax
+{
+    public const decimal MriRate = 0.075m;                 // 7.5% of gross residential rent
+    public const decimal MriAnnualFloorKes = 288_000m;     // below → outside MRI
+    public const decimal MriAnnualCeilingKes = 15_000_000m;// above → standard income tax
+    public const decimal ResidentWhtRate = 0.10m;          // credit, not final
+    public const decimal NonResidentWhtRate = 0.30m;       // final tax (s.35 ITA)
+    public const int FilingDueDay = 20;                    // of the following month
+
+    public record Mri(decimal GrossKes, decimal Rate, decimal TaxKes, decimal CreditKes, decimal NetKes, bool InRegime, string Note);
+
+    public static Mri ComputeMri(decimal grossMonthKes, decimal whtCreditKes = 0)
+    {
+        var annualised = grossMonthKes * 12m;
+        bool inRegime = annualised >= MriAnnualFloorKes && annualised <= MriAnnualCeilingKes;
+        decimal tax = inRegime ? Math.Round(grossMonthKes * MriRate, 0) : 0m;
+        decimal net = Math.Max(0, tax - whtCreditKes);
+        string note = annualised < MriAnnualFloorKes
+            ? "Below MRI threshold — no MRI due (file NIL if registered)."
+            : annualised > MriAnnualCeilingKes
+                ? "Above MRI ceiling — standard income tax applies, not MRI."
+                : $"MRI at {MriRate:P1} of gross rent received.";
+        return new Mri(grossMonthKes, MriRate, tax, whtCreditKes, net, inRegime, note);
+    }
+
+    public static (decimal Rate, decimal WithheldKes, bool IsFinal) ComputeWht(decimal grossKes, bool isResident)
+    {
+        var rate = isResident ? ResidentWhtRate : NonResidentWhtRate;
+        return (rate, Math.Round(grossKes * rate, 0), !isResident);
+    }
+
+    public static DateTime DueDateFor(string period) // "YYYY-MM"
+    {
+        var parts = period.Split('-');
+        var m = new DateTime(int.Parse(parts[0]), int.Parse(parts[1]), 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1);
+        return new DateTime(m.Year, m.Month, FilingDueDay, 0, 0, 0, DateTimeKind.Utc);
+    }
+}
+
+/// <summary>Public self-serve signup: company + admin + trial subscription in one shot.</summary>
+[ApiController]
+[Route("api/signup")]
+[Tags("Signup")]
+public class SignupController : ControllerBase
+{
+    private readonly AppDbContext _db;
+    private readonly Tenancy.ITenantContext _tenant;
+    private readonly Messaging _msg;
+
+    public SignupController(AppDbContext db, Tenancy.ITenantContext tenant, Messaging msg)
+    {
+        _db = db; _tenant = tenant; _msg = msg;
+    }
+
+    public record SignupRequest(string CompanyName, string AdminName, string Email, string Password, string PlanCode);
+
+    [AllowAnonymous]
+    [HttpPost]
+    public async Task<ActionResult> Signup(SignupRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.CompanyName) || string.IsNullOrWhiteSpace(req.Email) || req.Password.Length < 8)
+            return BadRequest(new { error = "Company name, email and a password of 8+ characters are required." });
+        if (await _db.AppUsers.IgnoreQueryFilters().AnyAsync(u => u.Email == req.Email.Trim().ToLower()))
+            return Conflict(new { error = "That email already has an account — log in instead." });
+
+        var plan = await _db.Plans.FirstOrDefaultAsync(pl => pl.Code == req.PlanCode.ToLower())
+                   ?? await _db.Plans.FirstAsync(pl => pl.Code == "starter");
+
+        var tenant = new SaasTenant { CompanyName = req.CompanyName.Trim(), Plan = plan.Name, UnitQuota = plan.UnitLimit ?? int.MaxValue };
+        _db.SaasTenants.Add(tenant);
+        _db.Subscriptions.Add(new Subscription
+        {
+            SaasTenantId = tenant.Id, PlanId = plan.Id,
+            Status = "Trialing", TrialEndsAt = DateTime.UtcNow.AddDays(14),
+        });
+
+        _tenant.Set(tenant.Id);   // stamp the rest into the new company
+        _db.CompanySettings.Add(new CompanySettings { TenantId = tenant.Id, CompanyName = req.CompanyName.Trim() });
+        _db.AppUsers.Add(new AppUser
+        {
+            TenantId = tenant.Id, FullName = req.AdminName.Trim(), Email = req.Email.Trim().ToLower(),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password), Role = AppRole.Admin, Status = AppUserStatus.Active,
+        });
+        await _db.SaveChangesAsync();
+        await _msg.EmailAsync(req.Email, $"{req.CompanyName} is live on NyumbaPro",
+            $"Hello {req.AdminName.Split(' ')[0]},\n\n{req.CompanyName} is live on NyumbaPro — your 14-day {plan.Name} trial has started.\n\n" +
+            $"Sign in: {req.Email}\n\nFirst steps: add a property, import your units, connect your M-Pesa paybill.\n\n— NyumbaPro",
+            "Invite", "SaasTenant", tenant.Id);
+        await _db.SaveChangesAsync();
+
+        return Ok(new { tenantId = tenant.Id, message = $"{req.CompanyName} is live — 14-day {plan.Name} trial started. Log in to begin." });
+    }
+
+    /// <summary>Public plan list for the signup page.</summary>
+    [AllowAnonymous]
+    [HttpGet("plans")]
+    public async Task<object> Plans() => new { items = await _db.Plans.OrderBy(p => p.PriceKes)
+        .Select(p => new { p.Code, p.Name, p.PriceKes, p.UnitLimit }).ToListAsync() };
+}
+
+/// <summary>Token-based staff invitations: Admin creates, invitee accepts with a password.</summary>
+[ApiController]
+[Route("api/invites")]
+[Tags("Invites")]
+public class InvitesController : ControllerBase
+{
+    private readonly AppDbContext _db;
+    public InvitesController(AppDbContext db) => _db = db;
+
+    public record InviteCreate(string Email, string FullName, string Role);
+
+    [Authorize(Roles = Rbac.AdminOnly)]
+    [HttpPost]
+    public async Task<ActionResult> Create(InviteCreate dto)
+    {
+        var email = dto.Email.Trim().ToLower();
+        if (await _db.AppUsers.AnyAsync(u => u.Email == email))
+            return Conflict(new { error = "That email already has an account here." });
+        if (!Enum.TryParse<AppRole>(dto.Role, true, out var role) || role is AppRole.Tenant or AppRole.Owner)
+            return BadRequest(new { error = "Role must be a staff role (Admin, Manager, Accountant, Director)." });
+        if (role == AppRole.Accountant && await _db.AppUsers.AnyAsync(u => u.Role == AppRole.Accountant && u.Status != AppUserStatus.Suspended))
+            return Conflict(new { error = "This company already has an Accountant — the blueprint allows exactly one." });
+
+        var inv = new StaffInvite { Email = email, FullName = dto.FullName.Trim(), Role = role };
+        _db.StaffInvites.Add(inv);
+        await _db.SaveChangesAsync();
+        // Production: email the link. Demo: return it so you can click it.
+        return Ok(new { inviteUrl = $"/accept-invite?token={inv.Token}", token = inv.Token, message = $"Invite created for {inv.FullName} — expires in 7 days." });
+    }
+
+    [Authorize(Roles = Rbac.AdminOnly)]
+    [HttpGet]
+    public async Task<object> List() => new { items = await _db.StaffInvites
+        .Where(i => i.AcceptedAt == null && i.ExpiresAt > DateTime.UtcNow)
+        .Select(i => new { i.Id, i.Email, i.FullName, role = i.Role.ToString(), i.ExpiresAt, i.Token }).ToListAsync() };
+
+    public record AcceptRequest(string Token, string Password);
+
+    [AllowAnonymous]
+    [HttpPost("accept")]
+    public async Task<ActionResult> Accept(AcceptRequest req)
+    {
+        if (req.Password.Length < 8) return BadRequest(new { error = "Password must be 8+ characters." });
+        var inv = await _db.StaffInvites.IgnoreQueryFilters().FirstOrDefaultAsync(i => i.Token == req.Token);
+        if (inv is null || inv.AcceptedAt != null || inv.ExpiresAt < DateTime.UtcNow)
+            return NotFound(new { error = "Invite not found, already used, or expired." });
+
+        _db.AppUsers.Add(new AppUser
+        {
+            TenantId = inv.TenantId, FullName = inv.FullName, Email = inv.Email,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.Password), Role = inv.Role, Status = AppUserStatus.Active,
+        });
+        inv.AcceptedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return Ok(new { message = $"Welcome aboard, {inv.FullName.Split(' ')[0]} — log in with your new password." });
+    }
+}
+
+/// <summary>The company's subscription: plan, status, unit quota.</summary>
+[ApiController]
+[Route("api/subscription")]
+[Tags("Subscription")]
+[Authorize(Roles = Rbac.AdminOnly)]
+public class SubscriptionController : ControllerBase
+{
+    private readonly AppDbContext _db;
+    private readonly Tenancy.ITenantContext _tenant;
+    public SubscriptionController(AppDbContext db, Tenancy.ITenantContext tenant) { _db = db; _tenant = tenant; }
+
+    [HttpGet]
+    public async Task<ActionResult> Get()
+    {
+        var sub = await _db.Subscriptions.FirstOrDefaultAsync(s => s.SaasTenantId == _tenant.TenantId);
+        if (sub is null) return Ok(new { exists = false });
+        var plan = await _db.Plans.FirstAsync(p => p.Id == sub.PlanId);
+        var used = await _db.Units.CountAsync();
+        return Ok(new
+        {
+            exists = true, plan = plan.Name, planCode = plan.Code, priceKes = plan.PriceKes,
+            status = sub.Status, trialEndsAt = sub.TrialEndsAt, currentPeriodEnd = sub.CurrentPeriodEnd,
+            unitsUsed = used, unitLimit = plan.UnitLimit,
+            atLimit = plan.UnitLimit.HasValue && used >= plan.UnitLimit.Value,
+        });
+    }
+
+    public record ChangePlan(string PlanCode);
+
+    [HttpPost("change-plan")]
+    public async Task<ActionResult> Change(ChangePlan dto)
+    {
+        var plan = await _db.Plans.FirstOrDefaultAsync(p => p.Code == dto.PlanCode.ToLower());
+        if (plan is null) return NotFound(new { error = "Plan not found." });
+        var used = await _db.Units.CountAsync();
+        if (plan.UnitLimit.HasValue && used > plan.UnitLimit.Value)
+            return Conflict(new { error = $"You manage {used} units — {plan.Name} allows {plan.UnitLimit}. Pick a bigger plan." });
+        var sub = await _db.Subscriptions.FirstOrDefaultAsync(s => s.SaasTenantId == _tenant.TenantId);
+        if (sub is null) return NotFound(new { error = "No subscription found." });
+        sub.PlanId = plan.Id;
+        sub.Status = "Active";
+        sub.CurrentPeriodEnd = DateTime.UtcNow.AddMonths(1);
+        await _db.SaveChangesAsync();
+        return Ok(new { message = $"Switched to {plan.Name} — KES {plan.PriceKes:N0}/month." });
+    }
+}
+
+/// <summary>Kenya rental tax per owner: MRI + WHT summaries and monthly returns.
+/// Figures are indicative — a registered tax agent confirms before filing.</summary>
+[ApiController]
+[Route("api/tax")]
+[Tags("Tax")]
+[Authorize(Roles = Rbac.FinanceOversight)]
+public class TaxController : ControllerBase
+{
+    private readonly AppDbContext _db;
+    public TaxController(AppDbContext db) => _db = db;
+
+    [HttpGet("owners/{ownerId:guid}/summary")]
+    public async Task<ActionResult> Summary(Guid ownerId, string? period)
+    {
+        var owner = await _db.Owners.FirstOrDefaultAsync(o => o.Id == ownerId);
+        if (owner is null) return NotFound(new { error = "Owner not found." });
+        var profile = await _db.TaxProfiles.FirstOrDefaultAsync(t => t.OwnerId == ownerId);
+
+        period ??= DateTime.UtcNow.ToString("yyyy-MM");
+        var monthStart = DateTime.Parse(period + "-01").ToUniversalTime();
+        var monthEnd = monthStart.AddMonths(1);
+        var unitNos = await _db.Units.Where(u => u.OwnerId == ownerId).Select(u => u.UnitNumber).ToListAsync();
+        var gross = await _db.Payments
+            .Where(p => !p.IsReversed && unitNos.Contains(p.UnitNumber) && p.PaidAt >= monthStart && p.PaidAt < monthEnd)
+            .SumAsync(p => (decimal?)p.Amount) ?? 0;
+
+        var isResident = profile?.IsResident ?? true;
+        var mri = KenyaTax.ComputeMri(gross);
+        var (whtRate, withheld, isFinal) = KenyaTax.ComputeWht(gross, isResident);
+
+        return Ok(new
+        {
+            ownerName = owner.FullName, period, grossRentKes = gross,
+            kraPin = profile?.KraPin, isResident, mriRegistered = profile?.MriRegistered ?? true,
+            mri = new { mri.Rate, mri.TaxKes, mri.InRegime, mri.Note },
+            withholding = new { rate = whtRate, withheldKes = withheld, isFinalTax = isFinal },
+            filingDueDate = KenyaTax.DueDateFor(period),
+            disclaimer = "Indicative only — confirm with a registered tax agent before filing.",
+        });
+    }
+
+    public record BuildReturn(string Period);
+
+    [HttpPost("owners/{ownerId:guid}/mri-return")]
+    public async Task<ActionResult> BuildMriReturn(Guid ownerId, BuildReturn dto)
+    {
+        var owner = await _db.Owners.FirstOrDefaultAsync(o => o.Id == ownerId);
+        if (owner is null) return NotFound(new { error = "Owner not found." });
+        if (await _db.MriReturns.AnyAsync(r => r.OwnerId == ownerId && r.Period == dto.Period))
+            return Conflict(new { error = $"A return for {dto.Period} already exists." });
+
+        var monthStart = DateTime.Parse(dto.Period + "-01").ToUniversalTime();
+        var monthEnd = monthStart.AddMonths(1);
+        var unitNos = await _db.Units.Where(u => u.OwnerId == ownerId).Select(u => u.UnitNumber).ToListAsync();
+        var gross = await _db.Payments
+            .Where(p => !p.IsReversed && unitNos.Contains(p.UnitNumber) && p.PaidAt >= monthStart && p.PaidAt < monthEnd)
+            .SumAsync(p => (decimal?)p.Amount) ?? 0;
+
+        var mri = KenyaTax.ComputeMri(gross);
+        var ret = new MriReturn
+        {
+            OwnerId = ownerId, Period = dto.Period, GrossRentKes = gross,
+            TaxKes = mri.TaxKes, WithholdingCreditKes = 0, NetPayableKes = mri.NetKes,
+            DueDate = KenyaTax.DueDateFor(dto.Period),
+        };
+        _db.MriReturns.Add(ret);
+        Audit.Log(_db, new ClaimsActor(User.FindFirst("name")?.Value ?? "Unknown"), "MriReturn.Build", "Owner", ownerId, $"{dto.Period}: KES {mri.TaxKes:N0}");
+        await _db.SaveChangesAsync();
+        return Ok(new { id = ret.Id, message = $"Draft MRI return for {owner.FullName} · {dto.Period}: KES {mri.TaxKes:N0} due by {ret.DueDate:d MMM}." });
+    }
+
+    [HttpGet("mri-returns")]
+    public async Task<object> Returns()
+    {
+        var owners = await _db.Owners.ToDictionaryAsync(o => o.Id, o => o.FullName);
+        var items = await _db.MriReturns.OrderByDescending(r => r.Period).Take(50).ToListAsync();
+        return new { items = items.Select(r => new { r.Id, owner = owners.GetValueOrDefault(r.OwnerId, "—"), r.Period, r.GrossRentKes, r.TaxKes, r.NetPayableKes, r.DueDate, r.Status }) };
+    }
+
+    [HttpPost("mri-returns/{id:guid}/mark-filed")]
+    public async Task<ActionResult> MarkFiled(Guid id)
+    {
+        var r = await _db.MriReturns.FirstOrDefaultAsync(x => x.Id == id);
+        if (r is null) return NotFound(new { error = "Return not found." });
+        r.Status = "Filed";
+        await _db.SaveChangesAsync();
+        return Ok(new { message = $"MRI return {r.Period} marked filed." });
+    }
+}
+
+/// <summary>Kenya DPA 2019 consent registry — record exactly what was agreed to.</summary>
+[ApiController]
+[Route("api/consent")]
+[Tags("Consent")]
+[Authorize(Roles = Rbac.Staff)]
+public class ConsentController : ControllerBase
+{
+    private readonly AppDbContext _db;
+    public ConsentController(AppDbContext db) => _db = db;
+
+    [HttpGet("{subjectType}/{subjectId:guid}")]
+    public async Task<object> ForSubject(string subjectType, Guid subjectId) => new
+    {
+        items = await _db.ConsentRecords
+            .Where(c => c.SubjectType == subjectType && c.SubjectId == subjectId)
+            .OrderByDescending(c => c.ConsentedAt)
+            .Select(c => new { c.Id, c.ConsentGiven, c.ConsentedAt, c.Method, c.ScopeText }).ToListAsync(),
+    };
+
+    public record ConsentUpsert(string SubjectType, Guid SubjectId, string Method, string ScopeText);
+
+    [HttpPost]
+    public async Task<ActionResult> Record(ConsentUpsert dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.ScopeText))
+            return BadRequest(new { error = "Store the exact scope wording shown — that's what makes consent defensible." });
+        var c = new ConsentRecord { SubjectType = dto.SubjectType, SubjectId = dto.SubjectId, Method = dto.Method, ScopeText = dto.ScopeText.Trim() };
+        _db.ConsentRecords.Add(c);
+        await _db.SaveChangesAsync();
+        return Ok(new { id = c.Id, message = "Consent recorded." });
+    }
+}

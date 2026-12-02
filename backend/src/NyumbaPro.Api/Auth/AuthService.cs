@@ -1,0 +1,112 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using NyumbaPro.Api.Data;
+using NyumbaPro.Api.Entities;
+
+namespace NyumbaPro.Api.Auth;
+
+public class JwtOptions
+{
+    public string SigningKey { get; set; } = "dev-only-signing-key-change-me-to-32-bytes-min!";
+    public string Issuer { get; set; } = "nyumbapro";
+    public string Audience { get; set; } = "nyumbapro";
+    public int LifetimeHours { get; set; } = 12;
+}
+
+/// <summary>
+/// REAL authentication. Verifies a BCrypt password, mints a signed JWT carrying
+/// the user's role + tenant, and validates credentials. This is not a stub —
+/// it's the actual auth the whole role-protection system relies on.
+/// </summary>
+public class AuthService
+{
+    private readonly AppDbContext _db;
+    private readonly Tenancy.ITenantContext _tenant;
+    private readonly JwtOptions _jwt;
+
+    public AuthService(AppDbContext db, Tenancy.ITenantContext tenant, JwtOptions jwt)
+    {
+        _db = db; _tenant = tenant; _jwt = jwt;
+    }
+
+    public record CompanyChoice(Guid Id, string Name, string Role);
+    public record LoginResult(string Token, string Role, string FullName, string Email,
+        bool NeedsCompanySelection = false, List<CompanyChoice>? Companies = null);
+
+    public async Task<LoginResult?> LoginAsync(string email, string password, Guid? companyId = null)
+    {
+        // Ignore tenant filter for login — we don't know the tenant until we find the user.
+        var user = await _db.AppUsers.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(u => u.Email == email.Trim().ToLower());
+
+        if (user is null || user.Status != AppUserStatus.Active) return null;
+        if (!BCrypt.Net.BCrypt.Verify(password, user.PasswordHash)) return null;
+
+        // Blueprint §1: is this a multi-company person? (Person + UserCompanyRole are global.)
+        var person = await _db.People.FirstOrDefaultAsync(pp => pp.Email == email.Trim().ToLower());
+        if (person is not null)
+        {
+            var ucrs = await _db.UserCompanyRoles.Where(r => r.PersonId == person.Id).ToListAsync();
+            if (ucrs.Count > 1)
+            {
+                if (companyId is null)
+                {
+                    var names = await _db.SaasTenants.IgnoreQueryFilters().ToDictionaryAsync(t => t.Id, t => t.CompanyName);
+                    return new LoginResult("", "", person.FullName, person.Email, true,
+                        ucrs.Select(r => new CompanyChoice(r.CompanyTenantId, names.GetValueOrDefault(r.CompanyTenantId, "?"), r.Role.ToString())).ToList());
+                }
+                var chosen = ucrs.FirstOrDefault(r => r.CompanyTenantId == companyId);
+                if (chosen is null) return null;
+                _tenant.Set(chosen.CompanyTenantId);
+                user.LastLoginAt = DateTime.UtcNow;
+                await _db.SaveChangesAsync();
+                var ghost = new AppUser
+                {
+                    Id = person.Id, FullName = person.FullName, Email = person.Email,
+                    TenantId = chosen.CompanyTenantId, Role = chosen.Role, LinkedRecordId = chosen.LinkedRecordId,
+                };
+                return new LoginResult(MintToken(ghost), chosen.Role.ToString(), person.FullName, person.Email);
+            }
+        }
+
+        user.LastLoginAt = DateTime.UtcNow;
+        _tenant.Set(user.TenantId);
+        await _db.SaveChangesAsync();
+
+        // Blueprint §4.3.3: a Manager's token carries their assigned property ids.
+        // Managers with no assignments get an empty claim — they see nothing (fail-closed).
+        string? propertyIds = null;
+        if (user.Role == AppRole.Manager)
+            propertyIds = string.Join(",", await _db.ManagerAssignments
+                .Where(a => a.ManagerUserId == user.Id && a.IsActive)
+                .Select(a => a.PropertyId).ToListAsync());
+
+        return new LoginResult(MintToken(user, propertyIds), user.Role.ToString(), user.FullName, user.Email);
+    }
+
+    private string MintToken(AppUser user, string? propertyIds = null)
+    {
+        var claims = new List<Claim>
+        {
+            new("sub", user.Id.ToString()),
+            new("name", user.FullName),
+            new("email", user.Email),
+            new("tenant_id", user.TenantId.ToString()),
+            new(ClaimTypes.Role, user.Role.ToString()),
+        };
+        if (user.LinkedRecordId is Guid rec)
+            claims.Add(new Claim("record_id", rec.ToString()));
+        if (propertyIds is not null)
+            claims.Add(new Claim("property_ids", propertyIds));
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.SigningKey));
+        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+        var token = new JwtSecurityToken(
+            issuer: _jwt.Issuer, audience: _jwt.Audience, claims: claims,
+            expires: DateTime.UtcNow.AddHours(_jwt.LifetimeHours), signingCredentials: creds);
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+}
