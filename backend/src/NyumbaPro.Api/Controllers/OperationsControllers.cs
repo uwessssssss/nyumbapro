@@ -185,9 +185,9 @@ public class LeasesController : ControllerBase
         var deposits = await _db.Deposits.Where(d => d.LeaseId == id && d.Status == "Held").ToListAsync();
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
         var payments = await _db.Payments.Where(pmt => !pmt.IsReversed).ToListAsync();
-        var alloc = BillingMath.Allocate(invoices, payments);
+        var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var outstanding = invoices.Where(i => i.TenantRecordId == l.LeaseTenantId)
-            .Sum(i => Math.Max(0, BillingMath.Total(i) - alloc[i.Id].PaidTotal));
+            .Sum(i => Math.Max(0, BillingMath.Owed(i, alloc)));
         var held = deposits.Sum(d => d.Amount);
         return Ok(new
         {
@@ -212,9 +212,9 @@ public class LeasesController : ControllerBase
         var deposits = await _db.Deposits.Where(d => d.LeaseId == id && d.Status == "Held").ToListAsync();
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
         var payments = await _db.Payments.Where(pmt => !pmt.IsReversed).ToListAsync();
-        var alloc = BillingMath.Allocate(invoices, payments);
+        var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var outstanding = invoices.Where(i => i.TenantRecordId == l.LeaseTenantId)
-            .Sum(i => Math.Max(0, BillingMath.Total(i) - alloc[i.Id].PaidTotal));
+            .Sum(i => Math.Max(0, BillingMath.Owed(i, alloc)));
         var held = deposits.Sum(d => d.Amount);
         var refund = Math.Max(0, held - outstanding);
 
@@ -283,23 +283,9 @@ public class PaymentsController : ControllerBase
         return new PagedResult<PaymentDto>(items, total, q.Page, q.Take);
     }
 
-    [Authorize(Roles = Rbac.Staff)]
-    [HttpPost]
-    public async Task<ActionResult> Create(RecordPayment dto)
-    {
-        if (dto.AmountKes <= 0) return BadRequest(new { error = "Amount must be > 0." });
-        var t = await _db.Tenants.FirstOrDefaultAsync(x => x.Id == dto.TenantRecordId);
-        if (t is null) return BadRequest(new { error = "Tenant not found." });
-        var unit = await _db.Leases.Where(l => l.LeaseTenantId == t.Id && l.IsActive).Select(l => l.Unit!.UnitNumber).FirstOrDefaultAsync();
-        // Issue an eTIMS invoice via the real KRA client (simulator until onboarded).
-        var vatCfg1 = await _db.CompanySettings.Select(c => (decimal?)c.VatRatePct).FirstOrDefaultAsync();
-        await _kra.IssueInvoiceAsync(dto.AmountKes, t.FullName, "Rent payment", vatCfg1 / 100m);
-        var p = new Payment { TenantRecordId = t.Id, TenantName = t.FullName, UnitNumber = unit ?? "—",
-            Channel = dto.Channel, Amount = dto.AmountKes, Reference = dto.Reference ?? "", IsMatched = true };
-        _db.Payments.Add(p);
-        await _db.SaveChangesAsync();
-        return Ok(new { id = p.Id, message = "Payment recorded and allocated." });
-    }
+    // POST /api/payments was removed: it skipped the duplicate-reference check,
+    // the closed-period lock and manager scope. Record cash via POST
+    // /api/accounting/record-payment (Finance roles), which has all three.
 
     [HttpPost("{id:guid}/reverse")]
     [Authorize(Roles = Rbac.Finance)]   // §3.7: reversals are Admin/Accountant only, never Manager
@@ -426,7 +412,7 @@ public class DashboardController : ControllerBase
     [HttpGet]
     public async Task<object> Get()
     {
-        var monthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var monthStart = Eat.MonthStartUtc;
         var units = await _db.Units.CountAsync();
         var occupied = await _db.Units.CountAsync(u => u.Leases.Any(l => l.IsActive));
         var collected = await _db.Payments.Where(p => !p.IsReversed && p.PaidAt >= monthStart).SumAsync(p => (decimal?)p.Amount) ?? 0;
@@ -1468,7 +1454,7 @@ public class OwnerPortalController : ControllerBase
         var ownerInvoices = await _db.Invoices.Include(i => i.Lines)
             .Where(i => unitNumbers.Contains(i.UnitNumber)).ToListAsync();
         var allPayments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
-        var ownerAlloc = BillingMath.Allocate(ownerInvoices, allPayments);
+        var ownerAlloc = BillingMath.Allocate(ownerInvoices, allPayments, await BillingMath.CreditsAsync(_db));
         var waterCollectedMonth = ownerInvoices
             .Where(i => i.IssuedAt >= monthStart)
             .Sum(i => ownerAlloc[i.Id].PaidByType.GetValueOrDefault(ChargeTypes.Water));

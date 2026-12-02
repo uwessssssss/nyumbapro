@@ -50,12 +50,12 @@ public class ReceivablesController : ControllerBase
             .Where(i => i.IssuedAt <= at)
             .ToListAsync();
         var payments = await _db.Payments.Where(p => !p.IsReversed && p.PaidAt <= at).ToListAsync();
-        var alloc = BillingMath.Allocate(invoices, payments);
+        var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
 
         // Group each tenant's UNPAID invoices, bucketing every balance by that
         // invoice's own age. A tenant can have money in several buckets at once.
         var byTenant = invoices
-            .Select(i => new { inv = i, bal = Math.Max(0, BillingMath.Total(i) - alloc[i.Id].PaidTotal) })
+            .Select(i => new { inv = i, bal = Math.Max(0, BillingMath.Owed(i, alloc)) })
             .Where(x => x.bal > 0.005m)
             .GroupBy(x => new { x.inv.TenantRecordId, x.inv.TenantName, x.inv.UnitNumber })
             .Select(g =>
@@ -123,10 +123,10 @@ public class ReceivablesController : ControllerBase
         var invoices = await _db.Invoices.Include(i => i.Lines)
             .Where(i => scope == null || scope.Contains(i.PropertyId)).ToListAsync();
         var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
-        var alloc = BillingMath.Allocate(invoices, payments);
+        var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var balByUnit = invoices
             .GroupBy(i => i.UnitNumber)
-            .ToDictionary(g => g.Key, g => g.Sum(i => Math.Max(0, BillingMath.Total(i) - alloc[i.Id].PaidTotal)));
+            .ToDictionary(g => g.Key, g => g.Sum(i => Math.Max(0, BillingMath.Owed(i, alloc))));
 
         var rows = units.OrderBy(u => props.GetValueOrDefault(u.PropertyId)).ThenBy(u => u.UnitNumber)
             .Select(u =>
@@ -194,7 +194,7 @@ public class ReceivablesController : ControllerBase
 
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
         var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
-        var alloc = BillingMath.Allocate(invoices, payments);
+        var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
 
         var tenants = await _db.Tenants.Where(t => dto.TenantIds.Contains(t.Id)).ToListAsync();
 
@@ -211,7 +211,7 @@ public class ReceivablesController : ControllerBase
                 own = own.Where(i => scope.Contains(i.PropertyId)).ToList();
             }
 
-            var balance = own.Sum(i => Math.Max(0, BillingMath.Total(i) - alloc[i.Id].PaidTotal));
+            var balance = own.Sum(i => Math.Max(0, BillingMath.Owed(i, alloc)));
             if (balance <= 0) { skippedNoBalance++; continue; }
             if (string.IsNullOrWhiteSpace(t.Phone)) { skippedNoPhone++; continue; }
 

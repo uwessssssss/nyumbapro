@@ -42,7 +42,7 @@ public class ScoringController : ControllerBase
     {
         var (invoices, unitNos) = await ScopedInvoices();
         var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
-        var alloc = BillingMath.Allocate(invoices, payments);
+        var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var now = DateTime.UtcNow;
 
         var rows = new List<object>();
@@ -58,7 +58,7 @@ public class ScoringController : ControllerBase
                 cumBilled += total;
                 var paidByDue = tenantPays.Where(p => p.PaidAt <= inv.DueDate).Sum(p => p.Amount);
                 if (paidByDue >= cumBilled) onTime++;
-                var balance = total - alloc[inv.Id].PaidTotal;
+                var balance = BillingMath.Owed(inv, alloc);
                 if (balance > 0 && inv.DueDate < now) overdue++;
                 outstanding += Math.Max(0, balance);
             }
@@ -175,7 +175,7 @@ public class AnalyticsController : ControllerBase
     {
         var (invoices, _) = await ScopedInvoices();
         var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
-        var alloc = BillingMath.Allocate(invoices, payments);
+        var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var now = DateTime.UtcNow;
 
         var rows = invoices
@@ -184,8 +184,8 @@ public class AnalyticsController : ControllerBase
             {
                 tenantName = g.First().TenantName,
                 unitNumber = g.OrderBy(i => i.Period).Last().UnitNumber,
-                arrearsKes = g.Sum(i => Math.Max(0, BillingMath.Total(i) - alloc[i.Id].PaidTotal)),
-                daysOverdue = g.Where(i => BillingMath.Total(i) - alloc[i.Id].PaidTotal > 0 && i.DueDate < now)
+                arrearsKes = g.Sum(i => Math.Max(0, BillingMath.Owed(i, alloc))),
+                daysOverdue = g.Where(i => BillingMath.Owed(i, alloc) > 0 && i.DueDate < now)
                                .Select(i => (int)(now - i.DueDate).TotalDays).DefaultIfEmpty(0).Max(),
             })
             .Where(r => r.arrearsKes > 0)

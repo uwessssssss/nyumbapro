@@ -14,17 +14,44 @@ namespace NyumbaPro.Api.Controllers;
 /// oldest first, splitting inside each invoice Rent → SC → Water → Penalty.
 /// Reports and exports compute this live so they can never drift from reality.
 /// </summary>
+/// <summary>Business clock. Billing periods are Kenyan calendar months (EAT, UTC+3,
+/// no DST) — not UTC, or a run at 01:00 Nairobi on the 1st bills last month.</summary>
+internal static class Eat
+{
+    internal static DateTime Now => DateTime.UtcNow.AddHours(3);
+    internal static string Period => Now.ToString("yyyy-MM");
+    /// <summary>The 1st of the current Kenyan month at 00:00 EAT, expressed in UTC.</summary>
+    internal static DateTime MonthStartUtc => new DateTime(Now.Year, Now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddHours(-3);
+}
+
 internal static class BillingMath
 {
     internal sealed class Alloc
     {
+        /// <summary>Cash applied to this invoice.</summary>
         public decimal PaidTotal;
+        /// <summary>Credit notes + APPROVED write-offs against this invoice. Not cash.</summary>
+        public decimal Credit;
         public Dictionary<string, decimal> PaidByType { get; } = new();
     }
 
-    internal static Dictionary<Guid, Alloc> Allocate(List<Invoice> invoices, List<Payment> payments)
+    /// <summary>
+    /// Credit notes and approved write-offs, per invoice. These used to be recorded,
+    /// audited and approved — and then subtracted nowhere: statements, arrears,
+    /// penalties and debt escalation kept chasing money the company had forgiven.
+    /// </summary>
+    internal static async Task<Dictionary<Guid, decimal>> CreditsAsync(AppDbContext db)
     {
-        var result = invoices.ToDictionary(i => i.Id, _ => new Alloc());
+        var cn = await db.CreditNotes.GroupBy(c => c.InvoiceId).Select(g => new { g.Key, Sum = g.Sum(c => c.Amount) }).ToListAsync();
+        var wo = await db.WriteOffs.Where(w => w.Status == "Approved").GroupBy(w => w.InvoiceId).Select(g => new { g.Key, Sum = g.Sum(w => w.Amount) }).ToListAsync();
+        var d = new Dictionary<Guid, decimal>();
+        foreach (var x in cn.Concat(wo)) d[x.Key] = d.GetValueOrDefault(x.Key) + x.Sum;
+        return d;
+    }
+
+    internal static Dictionary<Guid, Alloc> Allocate(List<Invoice> invoices, List<Payment> payments, IReadOnlyDictionary<Guid, decimal>? credits = null)
+    {
+        var result = invoices.ToDictionary(i => i.Id, i => new Alloc { Credit = credits?.GetValueOrDefault(i.Id) ?? 0 });
         var order = new[] { ChargeTypes.Rent, ChargeTypes.ServiceCharge, ChargeTypes.Water, ChargeTypes.Penalty };
 
         foreach (var group in invoices.GroupBy(i => i.TenantRecordId))
@@ -34,14 +61,17 @@ internal static class BillingMath
             {
                 if (pool <= 0) break;
                 var alloc = result[inv.Id];
+                // An invoice can absorb only what is still collectible on it: its
+                // total less any credit. Anything beyond flows to the next invoice.
+                var room = Math.Max(0, Total(inv) - alloc.Credit);
                 foreach (var type in order)
                 {
                     var due = inv.Lines.Where(l => l.ChargeType == type).Sum(l => l.Amount);
-                    if (due <= 0 || pool <= 0) continue;
-                    var take = Math.Min(due, pool);
+                    if (due <= 0 || pool <= 0 || room <= 0) continue;
+                    var take = Math.Min(Math.Min(due, pool), room);
                     alloc.PaidByType[type] = alloc.PaidByType.GetValueOrDefault(type) + take;
                     alloc.PaidTotal += take;
-                    pool -= take;
+                    pool -= take; room -= take;
                 }
             }
         }
@@ -49,6 +79,9 @@ internal static class BillingMath
     }
 
     internal static decimal Total(Invoice i) => i.Lines.Sum(l => l.Amount);
+
+    /// <summary>What is still owed on one invoice: billed − cash applied − credits.</summary>
+    internal static decimal Owed(Invoice i, Dictionary<Guid, Alloc> alloc) => Total(i) - alloc[i.Id].PaidTotal - alloc[i.Id].Credit;
 }
 
 /// <summary>
@@ -78,13 +111,13 @@ public class AutomationController : ControllerBase
     [Authorize(Roles = Rbac.PropertyOps)]   // §7.1: Managers run billing for THEIR properties
     public async Task<ActionResult> RunBilling()
     {
-        var period = DateTime.UtcNow.ToString("yyyy-MM");
+        var period = Eat.Period;
         // Blueprint §2: company config drives the cycle — invoice dated BillingCycleDay,
         // due after GracePeriodDays. Falls back to sane defaults if no settings row.
         var cfg = await _db.CompanySettings.FirstOrDefaultAsync();
         var cycleDay = Math.Clamp(cfg?.BillingCycleDay ?? 1, 1, 28);
         var grace = cfg?.GracePeriodDays ?? 5;
-        var monthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var monthStart = new DateTime(Eat.Now.Year, Eat.Now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         var due = monthStart.AddDays(cycleDay - 1 + grace);
 
         var leaseQ = _db.Leases.Where(l => l.IsActive);
@@ -116,7 +149,12 @@ public class AutomationController : ControllerBase
             _db.Invoices.Add(inv);
             created++;
         }
-        await _db.SaveChangesAsync();
+        try { await _db.SaveChangesAsync(); }
+        catch (DbUpdateException)
+        {
+            // Unique (UnitId, Period): another billing run got there first.
+            return Conflict(new { error = $"Billing for {period} is already running or just finished — refresh to see the invoices." });
+        }
         return Ok(new { message = created > 0 ? $"Billing run complete — {created} invoice(s) generated for {period}." : $"Nothing to do — every active lease is already billed for {period}.", created });
     }
 
@@ -129,12 +167,12 @@ public class AutomationController : ControllerBase
         var cfg = await _db.CompanySettings.FirstOrDefaultAsync();
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
         var payments = await _db.Payments.ToListAsync();
-        var alloc = BillingMath.Allocate(invoices, payments);
+        var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
 
         int applied = 0;
         foreach (var inv in invoices.Where(i => !i.PenaltyApplied && i.DueDate < now))
         {
-            var balance = BillingMath.Total(inv) - alloc[inv.Id].PaidTotal;
+            var balance = BillingMath.Owed(inv, alloc);
             if (balance <= 0) continue;
             var penalty = cfg?.PenaltyType == "Fixed"
                 ? Math.Min(cfg.PenaltyValue, balance)
@@ -162,7 +200,7 @@ public class AutomationController : ControllerBase
         var l1After = (cfgE?.GracePeriodDays ?? 5) >= 7 ? (cfgE!.GracePeriodDays + 1) : 7;
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
         var payments = await _db.Payments.ToListAsync();
-        var alloc = BillingMath.Allocate(invoices, payments);
+        var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var phones = await _db.Tenants.ToDictionaryAsync(t => t.Id, t => t.Phone);
         var director = await _db.AppUsers.Where(u => u.Role == AppRole.Director && u.Status == AppUserStatus.Active)
             .Select(u => u.Email).FirstOrDefaultAsync()
@@ -174,7 +212,7 @@ public class AutomationController : ControllerBase
         int reminders = 0, directorNotes = 0;
         var items = new List<object>();
         foreach (var x in invoices
-            .Select(i => new { inv = i, balance = BillingMath.Total(i) - alloc[i.Id].PaidTotal, days = (int)(now - i.DueDate).TotalDays })
+            .Select(i => new { inv = i, balance = BillingMath.Owed(i, alloc), days = (int)(now - i.DueDate).TotalDays })
             .Where(x => x.balance > 0 && x.days >= Math.Min(l1After, 7))
             .OrderByDescending(x => x.days))
         {
@@ -339,7 +377,7 @@ public class ReportsController : ControllerBase
             scBilled = Sum(i, ChargeTypes.ServiceCharge), scPaid = Paid(alloc, i, ChargeTypes.ServiceCharge),
             waterBilled = Sum(i, ChargeTypes.Water), waterPaid = Paid(alloc, i, ChargeTypes.Water),
             penaltyKes = Sum(i, ChargeTypes.Penalty),
-            balanceKes = BillingMath.Total(i) - alloc[i.Id].PaidTotal,
+            balanceKes = BillingMath.Owed(i, alloc),
         }).OrderBy(r => r.unitNumber).ToList();
         return new { rows, totals = new { billed = rows.Sum(r => r.rentBilled + r.scBilled + r.waterBilled + r.penaltyKes), paid = rows.Sum(r => r.rentPaid + r.scPaid + r.waterPaid), balance = rows.Sum(r => r.balanceKes) } };
     }
@@ -367,7 +405,7 @@ public class ReportsController : ControllerBase
         // the period filter narrows what's shown afterwards.
         var all = await _db.Invoices.Include(i => i.Lines).ToListAsync();
         var payments = await _db.Payments.ToListAsync();
-        var alloc = BillingMath.Allocate(all, payments);
+        var alloc = BillingMath.Allocate(all, payments, await BillingMath.CreditsAsync(_db));
         var phones = await _db.Tenants.ToDictionaryAsync(t => t.Id, t => t.Phone);
 
         IEnumerable<Invoice> q = all;
@@ -503,7 +541,7 @@ public class ExportController : ControllerBase
             var scB = Billed(ChargeTypes.ServiceCharge); var scP = Paid(ChargeTypes.ServiceCharge);
             var watB = Billed(ChargeTypes.Water); var watP = Paid(ChargeTypes.Water);
             var pen = Billed(ChargeTypes.Penalty);
-            var bal = BillingMath.Total(i) - alloc[i.Id].PaidTotal;
+            var bal = BillingMath.Owed(i, alloc);
 
             ws.Cell(row, 1).Value = i.TenantName;
             ws.Cell(row, 2).Value = phones.GetValueOrDefault(i.TenantRecordId, "");
@@ -546,7 +584,7 @@ public class ExportController : ControllerBase
 
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
         var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
-        var alloc = BillingMath.Allocate(invoices, payments);
+        var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var own = invoices.Where(i => i.TenantRecordId == tenantId).OrderBy(i => i.Period).ToList();
         var ownPays = payments.Where(p => p.TenantRecordId == tenantId).OrderBy(p => p.PaidAt).ToList();
 
@@ -561,7 +599,7 @@ public class ExportController : ControllerBase
         int row = 4; decimal tB = 0, tP = 0;
         foreach (var i in own)
         {
-            var total = BillingMath.Total(i); var paid = alloc[i.Id].PaidTotal;
+            var total = BillingMath.Total(i); var paid = alloc[i.Id].PaidTotal + alloc[i.Id].Credit;
             ws.Cell(row, 1).Value = i.Period; ws.Cell(row, 2).Value = i.UnitNumber;
             ws.Cell(row, 3).Value = total; ws.Cell(row, 4).Value = paid; ws.Cell(row, 5).Value = total - paid;
             if (row % 2 == 0) ws.Range(row, 1, row, 5).Style.Fill.BackgroundColor = XLColor.FromHtml("#F0F8F6");
@@ -619,12 +657,12 @@ public class InvoicesController : ControllerBase
         if (scope is not null) q = q.Where(i => scope.Contains(i.PropertyId));
         var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
         var all = await q.OrderByDescending(i => i.IssuedAt).Take(Math.Clamp(take, 1, 500)).ToListAsync();
-        var alloc = BillingMath.Allocate(all, payments);
+        var alloc = BillingMath.Allocate(all, payments, await BillingMath.CreditsAsync(_db));
         var items = all.Select(i => new
         {
             i.Id, i.UnitNumber, i.TenantName, i.Period,
             totalKes = BillingMath.Total(i),
-            balanceKes = BillingMath.Total(i) - alloc[i.Id].PaidTotal,
+            balanceKes = BillingMath.Owed(i, alloc),
         }).ToList();
         return new { items, total = items.Count, page = 1, take };
     }
@@ -645,7 +683,7 @@ public class WaterReadingsController : ControllerBase
     [HttpGet]
     public async Task<object> Board()
     {
-        var period = DateTime.UtcNow.ToString("yyyy-MM");
+        var period = Eat.Period;
         var q = _db.Units.AsQueryable();
         var scope = User.ScopedPropertyIds();
         if (scope is not null) q = q.Where(u => scope.Contains(u.PropertyId));
@@ -680,7 +718,7 @@ public class WaterReadingsController : ControllerBase
     [HttpPost("bulk")]
     public async Task<ActionResult> RecordBulk(BulkReadings dto)
     {
-        var period = DateTime.UtcNow.ToString("yyyy-MM");
+        var period = Eat.Period;
         var rate = (await _db.CompanySettings.FirstOrDefaultAsync())?.WaterRatePerUnitKes ?? 150;
         int saved = 0; var skipped = new List<string>();
         foreach (var item in dto.Items)
@@ -718,7 +756,7 @@ public class WaterReadingsController : ControllerBase
     {
         var unit = await _db.Units.FirstOrDefaultAsync(u => u.Id == dto.UnitId);
         if (unit is null) return NotFound(new { error = "Unit not found." });
-        var period = DateTime.UtcNow.ToString("yyyy-MM");
+        var period = Eat.Period;
         if (await _db.WaterReadings.AnyAsync(r => r.UnitId == dto.UnitId && r.Period == period))
             return Conflict(new { error = $"A reading for {unit.UnitNumber} · {period} already exists." });
 

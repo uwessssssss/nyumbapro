@@ -255,6 +255,8 @@ public class AppDbContext : DbContext
         b.Entity<ChargeType>().HasIndex(x => new { x.TenantId, x.Code }).IsUnique();     // charge codes unique per company
         b.Entity<WaterReading>().HasIndex(x => new { x.UnitId, x.Period }).IsUnique();   // one reading per unit per month
         b.Entity<Invoice>().HasIndex(x => new { x.TenantRecordId, x.Period, x.UnitId }); // billing lookups
+        b.Entity<Invoice>().HasIndex(x => new { x.UnitId, x.Period }).IsUnique();         // a double-clicked billing run cannot double-bill
+        b.Entity<MpesaTransaction>().HasIndex(x => new { x.TenantId, x.TransId }).IsUnique(); // Safaricom retries cannot double-credit
         b.Entity<StaffInvite>().HasIndex(x => x.Token).IsUnique();
         b.Entity<DirectorPropertyAssignment>().HasIndex(x => new { x.DirectorUserId, x.PropertyId }).IsUnique(); // one link per pair; many pairs both ways
         b.Entity<LedgerAccount>().HasIndex(x => new { x.TenantId, x.Code }).IsUnique();   // one 1100 per company

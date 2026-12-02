@@ -244,7 +244,7 @@ public class TaxController : ControllerBase
         if (owner is null) return NotFound(new { error = "Owner not found." });
         var profile = await _db.TaxProfiles.FirstOrDefaultAsync(t => t.OwnerId == ownerId);
 
-        period ??= DateTime.UtcNow.ToString("yyyy-MM");
+        period ??= Eat.Period;
         var monthStart = DateTime.Parse(period + "-01").ToUniversalTime();
         var monthEnd = monthStart.AddMonths(1);
         var unitNos = await _db.Units.Where(u => u.OwnerId == ownerId).Select(u => u.UnitNumber).ToListAsync();

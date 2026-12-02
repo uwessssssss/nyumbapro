@@ -72,11 +72,21 @@ public class TenantsController : ControllerBase
     {
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
         var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
-        var alloc = BillingMath.Allocate(invoices, payments);
-        return invoices
+        var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
+        var owed = invoices
             .Where(i => ids.Contains(i.TenantRecordId) && (scope == null || scope.Contains(i.PropertyId)))
             .GroupBy(i => i.TenantRecordId)
-            .ToDictionary(g => g.Key, g => g.Sum(i => BillingMath.Total(i) - alloc[i.Id].PaidTotal));
+            .ToDictionary(g => g.Key, g => g.Sum(i => BillingMath.Owed(i, alloc)));
+        // Overpayments / advance rent: cash received that no invoice could absorb.
+        // Previously dropped on the floor, so "In credit" could never appear.
+        foreach (var id in ids)
+        {
+            var received = payments.Where(p => p.TenantRecordId == id).Sum(p => p.Amount);
+            var applied = invoices.Where(i => i.TenantRecordId == id).Sum(i => alloc[i.Id].PaidTotal);
+            var unapplied = received - applied;
+            if (unapplied > 0) owed[id] = owed.GetValueOrDefault(id) - unapplied;
+        }
+        return owed;
     }
 
     [HttpGet("{id:guid}")]
@@ -230,7 +240,7 @@ public class OwnersController : ControllerBase
         // figure. (Demo model keys payments by unit number; a full build keys them
         // to leases directly.)
         var unitNos = units.Select(u => u.UnitNumber).ToList();
-        var monthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+        var monthStart = Eat.MonthStartUtc;
         var grossCollected = await _db.Payments
             .Where(pm => !pm.IsReversed && unitNos.Contains(pm.UnitNumber) && pm.PaidAt >= monthStart)
             .SumAsync(pm => (decimal?)pm.Amount) ?? 0;
@@ -238,7 +248,7 @@ public class OwnersController : ControllerBase
         var ownerInvoices = await _db.Invoices.Include(i => i.Lines)
             .Where(i => unitNos.Contains(i.UnitNumber)).ToListAsync();
         var allNonReversed = await _db.Payments.Where(pm => !pm.IsReversed).ToListAsync();
-        var ownerAlloc = BillingMath.Allocate(ownerInvoices, allNonReversed);
+        var ownerAlloc = BillingMath.Allocate(ownerInvoices, allNonReversed, await BillingMath.CreditsAsync(_db));
         var waterCollected = ownerInvoices
             .Where(i => i.IssuedAt >= monthStart)
             .Sum(i => ownerAlloc[i.Id].PaidByType.GetValueOrDefault(ChargeTypes.Water));

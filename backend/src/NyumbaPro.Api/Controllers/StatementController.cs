@@ -65,7 +65,7 @@ public class StatementController : ControllerBase
 
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
         var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
-        var alloc = BillingMath.Allocate(invoices, payments);
+        var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
 
         var own = invoices.Where(i => i.TenantRecordId == tenantId).ToList();
         // Scope filtering: a manager only sees invoices in their properties.
@@ -99,6 +99,11 @@ public class StatementController : ControllerBase
         var events = new List<(DateTime date, string kind, string detail, decimal charge, decimal payment)>();
         foreach (var i in own)
             events.Add((i.IssuedAt, "Invoice", $"{i.Period} · {i.UnitNumber}", BillingMath.Total(i), 0));
+        var ownIds = own.Select(i => i.Id).ToHashSet();
+        foreach (var c in await _db.CreditNotes.Where(c => ownIds.Contains(c.InvoiceId)).ToListAsync())
+            events.Add((c.CreatedAt, "Credit note", c.Reason, 0, c.Amount));
+        foreach (var w in await _db.WriteOffs.Where(w => w.Status == "Approved" && ownIds.Contains(w.InvoiceId)).ToListAsync())
+            events.Add((w.CreatedAt, "Write-off", w.Reason, 0, w.Amount));
         foreach (var p in ownPays)
             events.Add((p.PaidAt, "Payment", $"{p.Channel}{(string.IsNullOrEmpty(p.Reference) ? "" : $" · {p.Reference}")}", 0, p.Amount));
 
@@ -118,7 +123,11 @@ public class StatementController : ControllerBase
         var depositsHeld = deposits.Where(d => d.Status == "Held").Sum(d => d.Amount);
 
         var totalBilled = own.Sum(i => BillingMath.Total(i));
-        var totalPaid = own.Sum(i => alloc[i.Id].PaidTotal);
+        var totalCredits = own.Sum(i => alloc[i.Id].Credit);
+        // Cash actually received. For an unscoped view this includes money no invoice
+        // has absorbed yet (advance rent), so the balance can go negative = in credit.
+        // A manager's scoped view only counts cash applied to invoices they can see.
+        var totalPaid = scope is null ? ownPays.Sum(p => p.Amount) : own.Sum(i => alloc[i.Id].PaidTotal);
 
         // current unit, if any active lease
         var activeLease = await _db.Leases.Where(l => l.LeaseTenantId == tenantId && l.IsActive)
@@ -126,7 +135,7 @@ public class StatementController : ControllerBase
 
         return new TenantStatement(
             tenant.Id, tenant.FullName, activeLease?.Unit?.UnitNumber, tenant.Phone,
-            totalBilled, totalPaid, totalBilled - totalPaid,
+            totalBilled, totalPaid, totalBilled - totalCredits - totalPaid,
             depositsHeld, byCharge, ledger, depositRows);
     }
 }

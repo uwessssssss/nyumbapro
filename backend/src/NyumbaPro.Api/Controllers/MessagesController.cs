@@ -37,7 +37,7 @@ public class MessagesController : ControllerBase
             }).ToListAsync();
 
         var all = await _db.OutboundMessages.ToListAsync();
-        var monthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+        var monthStart = Eat.MonthStartUtc;
 
         return new
         {

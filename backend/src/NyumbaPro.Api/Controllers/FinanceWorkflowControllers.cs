@@ -55,6 +55,9 @@ public class WriteOffsController : ControllerBase
     {
         if (!await _db.Invoices.AnyAsync(i => i.Id == dto.InvoiceId)) return NotFound(new { error = "Invoice not found." });
         if (dto.Amount <= 0) return BadRequest(new { error = "Amount must be positive." });
+        if (string.IsNullOrWhiteSpace(dto.Reason)) return BadRequest(new { error = "A reason is required." });
+        var room = await InvoiceRoom.OwedAsync(_db, dto.InvoiceId);
+        if (dto.Amount > room) return BadRequest(new { error = $"Only KES {Math.Max(0, room):N0} is still owed on this invoice (after payments, credits and pending write-offs)." });
         var w = new WriteOff { InvoiceId = dto.InvoiceId, Amount = dto.Amount, Reason = dto.Reason.Trim(), RequestedBy = GuidOfActor() };
         _db.WriteOffs.Add(w);
         Audit.Log(_db, Actor, "WriteOff.Request", "Invoice", dto.InvoiceId, $"KES {dto.Amount:N0}: {dto.Reason}");
@@ -70,6 +73,8 @@ public class WriteOffsController : ControllerBase
         var w = await _db.WriteOffs.FirstOrDefaultAsync(x => x.Id == id);
         if (w is null) return NotFound(new { error = "Not found." });
         if (w.Status != "Pending") return Conflict(new { error = "Already resolved." });
+        if (w.RequestedBy is not null && w.RequestedBy == GuidOfActor())
+            return BadRequest(new { error = "You requested this write-off — someone else must approve it." });
         w.Status = "Approved"; w.ApprovedBy = GuidOfActor();
         Audit.Log(_db, Actor, "WriteOff.Approve", "WriteOff", id, $"KES {w.Amount:N0}");
         await _db.SaveChangesAsync();
@@ -119,6 +124,9 @@ public class CreditNotesController : ControllerBase
     {
         if (!await _db.Invoices.AnyAsync(i => i.Id == dto.InvoiceId)) return NotFound(new { error = "Invoice not found." });
         if (dto.Amount <= 0) return BadRequest(new { error = "Amount must be positive." });
+        if (string.IsNullOrWhiteSpace(dto.Reason)) return BadRequest(new { error = "A reason is required." });
+        var room = await InvoiceRoom.OwedAsync(_db, dto.InvoiceId);
+        if (dto.Amount > room) return BadRequest(new { error = $"Only KES {Math.Max(0, room):N0} is still owed on this invoice." });
         var c = new CreditNote { InvoiceId = dto.InvoiceId, Amount = dto.Amount, Reason = dto.Reason.Trim(), IssuedBy = GuidOfActor() };
         _db.CreditNotes.Add(c);
         Audit.Log(_db, Actor, "CreditNote.Create", "Invoice", dto.InvoiceId, $"KES {dto.Amount:N0}");
@@ -171,7 +179,7 @@ public class OwnerPayoutsController : ControllerBase
         var ownerInvoices = await _db.Invoices.Include(i => i.Lines)
             .Where(i => unitNos.Contains(i.UnitNumber)).ToListAsync();
         var allNonReversed = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
-        var alloc = BillingMath.Allocate(ownerInvoices, allNonReversed);
+        var alloc = BillingMath.Allocate(ownerInvoices, allNonReversed, await BillingMath.CreditsAsync(_db));
         var water = ownerInvoices
             .Where(i => i.IssuedAt >= periodStart && i.IssuedAt < periodEnd)
             .Sum(i => alloc[i.Id].PaidByType.GetValueOrDefault(ChargeTypes.Water));
@@ -256,5 +264,21 @@ public class AuditLogsController : ControllerBase
         var items = await q.OrderByDescending(a => a.CreatedAt).Take(100)
             .Select(a => new { a.Id, a.Actor, a.Action, a.EntityType, a.EntityId, a.Detail, a.CreatedAt }).ToListAsync();
         return new { items };
+    }
+}
+
+internal static class InvoiceRoom
+{
+    /// <summary>What is still collectible on one invoice: billed − cash applied −
+    /// credit notes − approved write-offs. Pending write-offs count too, so two
+    /// requests can't jointly forgive more than is owed.</summary>
+    internal static async Task<decimal> OwedAsync(AppDbContext db, Guid invoiceId)
+    {
+        var inv = await db.Invoices.Include(i => i.Lines).FirstAsync(i => i.Id == invoiceId);
+        var invoices = await db.Invoices.Include(i => i.Lines).Where(i => i.TenantRecordId == inv.TenantRecordId).ToListAsync();
+        var payments = await db.Payments.Where(p => p.TenantRecordId == inv.TenantRecordId && !p.IsReversed).ToListAsync();
+        var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(db));
+        var pending = await db.WriteOffs.Where(w => w.InvoiceId == invoiceId && w.Status == "Pending").SumAsync(w => (decimal?)w.Amount) ?? 0;
+        return BillingMath.Owed(inv, alloc) - pending;
     }
 }
