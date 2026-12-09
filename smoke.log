@@ -1,0 +1,252 @@
+═══ 0 · Public surface ═══
+  [32m✓[0m plans list (public)
+═══ 1 · Admin: billing engine, governance ═══
+  [32m✓[0m admin login
+  [32m✓[0m subscription (Growth)
+  [32m✓[0m [MUTATES] run billing
+  [32m✓[0m [MUTATES] persist allocations
+  [32m✓[0m [MUTATES] escalate debt (5-level)
+  [32m✓[0m audit trail readable
+  [32m✓[0m manager assignments
+  [32m✓[0m users list
+═══ 2 · Accountant: money flows ═══
+  [32m✓[0m accountant login
+  [32m✓[0m accounting summary
+  [32m✓[0m [MUTATES] C2B auto-match by unit ref
+  [32m✓[0m [MUTATES] C2B garbage ref → queue
+  [32m✓[0m unmatched queue visible
+  [32m✓[0m MRI returns list
+  [32m✓[0m one-Accountant rule blocks a second
+═══ 3 · Manager scoping: two managers, two worlds ═══
+  [32m✓[0m manager (Kileleshwa) login
+  [32m✓[0m   sees Kileleshwa
+  ✓ does NOT see Westlands (fail-closed scope)
+  [32m✓[0m manager (Westlands) login
+  [32m✓[0m   sees Westlands
+  ✓ does NOT see Kileleshwa
+  [32m✓[0m manager BLOCKED from accounting
+  [32m✓[0m water board (scoped)
+═══ 4 · Portals ═══
+  [32m✓[0m tenant login
+  [32m✓[0m tenant portal me
+  [32m✓[0m tenant BLOCKED from audit
+  [32m✓[0m multi-company → picker
+  [32m✓[0m picked Acacia → Owner
+  [32m✓[0m owner portal me
+═══ 4b · New features: renewals, notifications, bulk water ═══
+  [32m✓[0m lease expiry radar
+  [32m✓[0m notifications feed (admin)
+  [32m✓[0m notifications feed (manager, scoped)
+  [32m✓[0m bulk readings (empty ok)
+═══ 4c · Platform, Director, Broker personas ═══
+  [32m✓[0m SuperAdmin login
+  [32m✓[0m platform metrics (companies+MRR)
+  [32m✓[0m company → properties → units hierarchy
+  [32m✓[0m SuperAdmin BLOCKED from company books
+  [32m✓[0m Director login
+  [32m✓[0m director reads escalation ladder
+  [32m✓[0m director reads approvals inbox
+  [32m✓[0m Broker login
+  [32m✓[0m broker sees HIS vacancies+leads
+  [32m✓[0m broker BLOCKED from tenants
+═══ 4d · Director portfolio (many-to-many) + bulk imports ═══
+  [32m✓[0m director portfolio (m2m visible)
+  [32m✓[0m assignments admin view
+  [32m✓[0m bulk properties (empty ok)
+  [32m✓[0m bulk units (empty ok)
+═══ 4e · Platform console (system owner) ═══
+  [32m✓[0m pricing: plans + MRR per tier
+  [32m✓[0m revenue: MRR/ARR/trials
+  [32m✓[0m platform team list
+  [32m✓[0m system health + readiness
+  [32m✓[0m platform activity trail
+  [32m✓[0m company Admin BLOCKED from pricing
+═══ 4f · Global search (role-scoped) ═══
+  [32m✓[0m admin finds a tenant
+  [32m✓[0m manager search is scoped
+  [32m✓[0m accountant can search payments
+  [32m✓[0m tenant BLOCKED from search
+═══ 4g · General ledger (double-entry) ═══
+  [32m✓[0m [MUTATES] derive ledger from documents
+  [32m✓[0m trial balance BALANCES
+  [32m✓[0m chart of accounts seeded
+  [32m✓[0m P&L (portfolio)
+  [32m✓[0m balance sheet
+  [32m✓[0m director reads P&L
+  [32m✓[0m lopsided entry REFUSED
+  [32m✓[0m manager BLOCKED from ledger
+═══ 4h · Bank reconciliation ═══
+  [32m✓[0m [MUTATES] import statement line
+  [32m✓[0m duplicate import SKIPPED
+  [32m✓[0m reconciliation board + variance
+  [32m✓[0m auto-match runs
+  [32m✓[0m manager BLOCKED from bank
+═══ 4i · File storage ═══
+  [32m✓[0m [MUTATES] upload a file
+  [32m✓[0m dangerous type REFUSED
+  [32m✓[0m list files for a record
+  [32m✓[0m tenant BLOCKED from uploading
+═══ 4j · SMS + email messaging ═══
+  [32m✓[0m outbox + provider status
+  [32m✓[0m filter by channel
+  [32m✓[0m [MUTATES] test SMS recorded (simulated w/o keys)
+  [32m✓[0m test with no recipient REFUSED
+  [32m✓[0m [MUTATES] invite emails instead of leaking password
+  [32m✓[0m retry failed sends
+  [32m✓[0m tenant BLOCKED from outbox
+═══ 4k · Aged receivables + rent roll ═══
+  [32m✓[0m aged receivables + buckets
+  [32m✓[0m rent roll + occupancy
+  [32m✓[0m director reads aged
+  [32m✓[0m manager BLOCKED from receivables (finance only)
+  [32m✓[0m tenant BLOCKED from receivables
+═══ 4l · Work orders (maintenance lifecycle) ═══
+  [32m✓[0m work-order board + SLA summary
+  [32m✓[0m filter by status
+  [32m✓[0m accountant sees the board
+  [32m✓[0m tenant BLOCKED from board
+  [32m✓[0m [MUTATES] tenant reports w/ priority
+═══ 4m · Accounting export (QuickBooks / Xero / Excel) ═══
+  [32m✓[0m export preview + balanced flag
+  [32m✓[0m journal CSV download
+  [32m✓[0m QuickBooks IIF download
+  [32m✓[0m manager BLOCKED (finance only)
+  [32m✓[0m tenant BLOCKED from export
+═══ 4n · Property detail hub (the spine) ═══
+═══ 4o · Owner directory + detail hub (spine closed) ═══
+  [32m✓[0m owner directory list
+  [32m✓[0m [MUTATES] create owner
+═══ 4p · Tenant statement (rents/service/water/deposits reconciled) ═══
+  [32m✓[0m tenant self-statement (portal)
+  [32m✓[0m tenant lease terms (portal)
+  [32m✓[0m [MUTATES] tenant requests renewal
+  [32m✓[0m tenant sees own renewals
+  [32m✓[0m [MUTATES] tenant messages manager
+  [32m✓[0m staff renewals worklist
+  [32m✓[0m staff messages worklist
+  [32m✓[0m tenant BLOCKED from staff worklist
+  [32m✓[0m owner payout excludes water pass-through
+  [32m✓[0m owner sees repairs on their units
+═══ 4q · Ledger ↔ dashboard reconciliation (reversed payments excluded) ═══
+  [32m✓[0m [MUTATES] ledger rebuilds from documents
+  [32m✓[0m trial balance is balanced
+  [32m✓[0m dashboard collected (excl. reversed)
+═══ 4r · Rent consistency (lease rent when occupied, across views) ═══
+  [32m✓[0m owner portal rent (lease-aware)
+═══ 4s · Director oversight: READ yes, WRITE no ═══
+  [32m✓[0m director READS tenants
+  [32m✓[0m director READS owners
+  [32m✓[0m director READS units
+  [32m✓[0m director READS properties
+  [32m✓[0m director BLOCKED creating owner
+  [32m✓[0m director BLOCKED creating tenant
+  [32m✓[0m director BLOCKED deleting property
+═══ 4t · Manager property-scoping (no cross-building leaks) ═══
+  [32m✓[0m manager owners list loads (scoped)
+  [32m✓[0m manager expenses list (scoped)
+      (mgr Kileleshwa sees 1 owner(s); mgr Westlands sees 1 — scoped per building)
+  [32m✓[0m manager owner detail carries NO payouts
+═══ 4u · Arrears chasing (read-only report → actionable) ═══
+  [32m✓[0m arrears list loads
+  [32m✓[0m empty selection rejected
+  [32m✓[0m [MUTATES] accountant sends arrears reminder
+  [32m✓[0m director BLOCKED from sending reminders
+═══ 4v · Monthly export matches the tab you're viewing ═══
+smoke-test.sh: line 23: warning: command substitution: ignored null byte in input
+  [32m✓[0m rent export
+smoke-test.sh: line 23: warning: command substitution: ignored null byte in input
+  [32m✓[0m water export
+smoke-test.sh: line 23: warning: command substitution: ignored null byte in input
+  [32m✓[0m COMBINED export (was silently returning rent)
+  [32m✓[0m unknown export type rejected
+═══ 4w · Period close (the control behind a filed return) ═══
+  [32m✓[0m period list with open/closed state
+  [32m✓[0m trial balance AS OF a past date
+  [32m✓[0m future month rejected
+  [32m✓[0m invalid month rejected
+  [32m✓[0m reopen without a reason rejected
+  [32m✓[0m manager BLOCKED from period close
+═══ 4x · M-Pesa callback hardening (audit findings) ═══
+  [32m✓[0m C2B callback accepted
+  [32m✓[0m SAME TransID replayed → no duplicate payment
+  [32m✓[0m exactly one payment for the replayed TransID
+  [32m✓[0m tenant BLOCKED from simulating a payment
+═══ 4y · Manual payments reach the tenant (cash/Till/Agent) ═══
+  [32m✓[0m channel list served from backend
+  [32m✓[0m refuses a payment with nobody to credit
+  [32m✓[0m refuses an unknown unit (no silent orphan)
+  [32m✓[0m refuses an unknown channel
+  [32m✓[0m [MUTATES] Till payment recorded against a real tenant
+      statement paid total: 146750 -> 147984 (must increase by 1234)
+═══ 4z · Orphaned payments (cash/Till slips with no tenant) ═══
+  [32m✓[0m accountant sees orphan queue
+  [32m✓[0m [MUTATES] confident orphans credited
+  ✓ no confident orphans left after repair
+  [32m✓[0m manager BLOCKED from orphan queue
+  [32m✓[0m tenant BLOCKED from orphan repair
+═══ 4zz · Journal reversal (append-only correction) ═══
+  [32m✓[0m [MUTATES] manual entry posted
+  [32m✓[0m reversal without reason refused
+  [32m✓[0m manager BLOCKED from reversing
+  [32m✓[0m director BLOCKED from reversing (read-only)
+  [32m✓[0m [MUTATES] accountant reverses with reason
+  [32m✓[0m double reversal refused
+  [32m✓[0m reversing a reversal refused
+  [32m✓[0m trial balance still balances
+═══ 4zzz · Tenant 'I've paid' → finance confirms (cash/Till economy) ═══
+  [32m✓[0m tenant sees how to pay
+  [32m✓[0m zero-amount claim refused
+  [32m✓[0m claim without a real code refused
+  [32m✓[0m [MUTATES] tenant reports a Till payment
+  [32m✓[0m same code reported twice refused
+  [32m✓[0m tenant sees it pending
+  [32m✓[0m manager BLOCKED from claim queue
+  ✓ claim visible in finance queue
+  [32m✓[0m tenant BLOCKED from confirming own claim
+  [32m✓[0m [MUTATES] accountant confirms → payment posted
+  [32m✓[0m double confirm refused
+  [32m✓[0m re-keying a confirmed code at the desk refused
+═══ 4zzzz · Lists agree with statements ═══
+  [32m✓[0m owing filter
+  [32m✓[0m server-side tenant paging
+  ✓ tenant list balance = statement balance (-105434)
+  ✓ portal 'You owe' = portal statement (-44927)
+═══ 4z5 · Lists aren't silently capped at 25 ═══
+  [32m✓[0m ?take= is honoured (was ignored)
+  [32m✓[0m owners list pageSize 500
+═══ 4z6 · Expenses: draft → posted (drafts used to be stuck forever) ═══
+  [32m✓[0m manager can't log an expense against no property
+  [32m✓[0m [MUTATES] expense saved as draft
+  [32m✓[0m manager BLOCKED from posting
+  [32m✓[0m [MUTATES] accountant posts it
+  [32m✓[0m posting twice refused
+  [32m✓[0m posted expense can't be deleted
+═══ 4z7 · Move-in records the deposit (statement + move-out read it) ═══
+  [32m✓[0m zero-rent lease refused
+  [32m✓[0m bad occupancy type is a 400, not a 500
+═══ 4z8 · Lead conversion takes terms (and still works with none) ═══
+  [32m✓[0m convert with NO body reaches the handler (404 lead), not a 400/415
+═══ 5 · Lifecycle spot checks (read-only) ═══
+  [32m✓[0m leasing vacancies
+  [32m✓[0m leads pipeline
+  [32m✓[0m combined monthly report
+  [32m✓[0m owner tax summary (MRI/WHT)
+═══ 5 · Dec 2026: credits, subscriptions, charge types ═══
+  [32m✓[0m manager BLOCKED from reversing a payment
+  [32m✓[0m reversal without a reason refused
+  [32m✓[0m [MUTATES] payment reversed
+      invoices: HTTP 200 · 2 listed, 0 with money owed, max balance 0
+  [32m✓[0m credit note on a fully paid invoice REFUSED
+  [32m✓[0m manager sees subscription state
+  [32m✓[0m tenant BLOCKED from subscription state
+  [32m✓[0m malformed M-Pesa code refused
+  [32m✓[0m [MUTATES] payment code sent for confirmation
+  [32m✓[0m platform sees the pending payment
+  [32m✓[0m [MUTATES] platform confirms → active
+  [32m✓[0m company now Active
+  [32m✓[0m plan change does not need payment to be recorded
+  [32m✓[0m [MUTATES] recurring charge type created
+
+═══════════════════════════════════
+  PASS 203 · FAIL 0
+  ALL GREEN — the machine works. 🎉

@@ -1,0 +1,10 @@
+── type gate ──
+  shimmed React types, 67 files
+  ✓ clean
+── case-collision gate (Windows breaks on these) ──
+  ✓ clean
+── tenant query-filter gate ──
+  ✓ all 61 tenant-owned entities filtered
+
+✓ ALL CHECKS PASSED
+264 backend routes, 247 frontend calls

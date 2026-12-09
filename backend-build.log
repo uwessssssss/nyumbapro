@@ -1,0 +1,9 @@
+  Determining projects to restore...
+  Restored /home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/NyumbaPro.Api.csproj (in 1.97 sec).
+  NyumbaPro.Api -> /home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/bin/Release/net8.0/NyumbaPro.Api.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:16.46

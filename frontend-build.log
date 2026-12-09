@@ -1,0 +1,81 @@
+
+> nyumbapro-frontend@1.0.0 build
+> next build
+
+⚠ No build cache found. Please configure build caching for faster rebuilds. Read more: https://nextjs.org/docs/messages/no-cache
+Attention: Next.js now collects completely anonymous telemetry regarding usage.
+This information is used to shape Next.js' roadmap and prioritize features.
+You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+https://nextjs.org/telemetry
+
+  ▲ Next.js 14.2.35
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/44) ...
+   Generating static pages (11/44) 
+   Generating static pages (22/44) 
+   Generating static pages (33/44) 
+ ✓ Generating static pages (44/44)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                              Size     First Load JS
+┌ ○ /                                    13.6 kB         119 kB
+├ ○ /_not-found                          876 B          88.2 kB
+├ ○ /accept-invite                       1.78 kB        98.2 kB
+├ ○ /accounting                          15.8 kB         112 kB
+├ ○ /analytics                           9.56 kB         101 kB
+├ ○ /audit                               11.4 kB         103 kB
+├ ○ /bank                                3.44 kB         106 kB
+├ ○ /broker                              3.98 kB        95.4 kB
+├ ○ /collect                             9.65 kB         110 kB
+├ ○ /compliance                          7.95 kB        99.4 kB
+├ ○ /director                            8.85 kB         105 kB
+├ ○ /expenses                            13 kB           109 kB
+├ ○ /finance                             9.19 kB         101 kB
+├ ○ /home                                8.97 kB         105 kB
+├ ○ /leasing                             12.1 kB         109 kB
+├ ○ /ledger                              5.78 kB         109 kB
+├ ○ /login                               9.79 kB         106 kB
+├ ○ /messages                            2.93 kB         106 kB
+├ ○ /owner                               4.95 kB        96.4 kB
+├ ○ /owners                              11.9 kB         117 kB
+├ ƒ /owners/[id]                         4.28 kB         111 kB
+├ ○ /payments                            7.76 kB         119 kB
+├ ○ /platform                            5.23 kB         105 kB
+├ ○ /platform/activity                   4.34 kB        95.8 kB
+├ ○ /platform/companies                  5.84 kB        97.3 kB
+├ ○ /platform/health                     4.51 kB        95.9 kB
+├ ○ /platform/plans                      5.33 kB        96.7 kB
+├ ○ /platform/revenue                    4.7 kB         96.1 kB
+├ ○ /platform/team                       4.87 kB        96.3 kB
+├ ○ /portal                              11.8 kB         103 kB
+├ ○ /pricing                             5.88 kB         102 kB
+├ ○ /properties                          12.1 kB         117 kB
+├ ƒ /properties/[id]                     4.14 kB         111 kB
+├ ○ /property-ops                        2.42 kB         108 kB
+├ ○ /receivables                         6.12 kB         109 kB
+├ ○ /reports                             12.7 kB         109 kB
+├ ○ /settings                            10.6 kB         111 kB
+├ ○ /signup                              2.45 kB         108 kB
+├ ○ /tenant-requests                     10.2 kB         107 kB
+├ ○ /tenants                             5.25 kB         117 kB
+├ ƒ /tenants/[id]                        7.2 kB          122 kB
+├ ○ /units                               9.34 kB         112 kB
+├ ○ /users                               3.68 kB         110 kB
+├ ○ /welcome                             9.66 kB         110 kB
+└ ○ /workorders                          5.23 kB         108 kB
++ First Load JS shared by all            87.3 kB
+  ├ chunks/2117-cd1c157ec46163b2.js      31.7 kB
+  ├ chunks/fd9d1056-d1d7422462ae6d01.js  53.6 kB
+  └ other shared chunks (total)          1.93 kB
+
+
+ƒ Middleware                             27.4 kB
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
