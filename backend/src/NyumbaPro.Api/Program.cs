@@ -187,7 +187,11 @@ using (var scope = app.Services.CreateScope())
     // EnsureCreated builds the whole schema from the model on first run. It is
     // the right tool while there are no migrations yet; swap to db.Database
     // .Migrate() once you add EF migrations for controlled schema changes.
-    if (usingPostgres) db.Database.EnsureCreated();
+    if (usingPostgres)
+    {
+        db.Database.EnsureCreated();
+        SchemaUpgrade.Apply(db, app.Logger);   // brings databases created before Dec 2026 up to date
+    }
     // Demo companies and their public password only where they belong: a laptop,
     // or a box someone deliberately marked as a demo. Never by default in production.
     var seedDemo = app.Environment.IsDevelopment()

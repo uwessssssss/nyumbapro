@@ -1,0 +1,109 @@
+name: CI
+
+# Compiles both halves, then boots the API on a real Postgres and runs the
+# end-to-end smoke test (every role, key money flows).
+#
+# Logs + the generated package-lock.json are also pushed to the `ci-results`
+# branch, so tools that can read git but not the Actions UI can see the outcome.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: nyumbapro
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Static gates (check.sh + route parity)
+        id: gates
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          mkdir -p ci-out
+          { bash check.sh && python3 tools/audit/route_parity.py; } 2>&1 | tee ci-out/gates.log
+
+      - name: Backend build
+        id: backend
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          dotnet build backend/NyumbaPro.sln -c Release 2>&1 | tee ci-out/backend-build.log
+
+      - name: Frontend install + build
+        id: frontend
+        continue-on-error: true
+        working-directory: frontend
+        run: |
+          set -o pipefail
+          npm install --no-audit --no-fund 2>&1 | tee ../ci-out/frontend-install.log
+          cp package-lock.json ../ci-out/package-lock.json || true
+          npm run build 2>&1 | tee ../ci-out/frontend-build.log
+
+      - name: Boot API on Postgres + smoke test
+        id: smoke
+        if: steps.backend.outcome == 'success'
+        continue-on-error: true
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://localhost:8080
+          DATABASE_URL: Host=localhost;Port=5432;Database=nyumbapro;Username=postgres;Password=postgres
+        run: |
+          set -o pipefail
+          dotnet run --no-build -c Release --project backend/src/NyumbaPro.Api > ci-out/api.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:8080/api/signup/plans >/dev/null 2>&1 && break; sleep 2; done
+          bash smoke-test.sh http://localhost:8080 2>&1 | tee ci-out/smoke.log
+          # Second boot on the SAME database: proves SchemaUpgrade + seeding are re-runnable.
+          kill %1 || true; sleep 3
+          dotnet run --no-build -c Release --project backend/src/NyumbaPro.Api > ci-out/api-reboot.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:8080/api/signup/plans >/dev/null 2>&1 && break; sleep 2; done
+          curl -fsS http://localhost:8080/api/signup/plans | tee ci-out/reboot-health.log
+
+      - name: Publish results to ci-results branch
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          {
+            echo "commit=${GITHUB_SHA}"
+            echo "gates=${{ steps.gates.outcome }}"
+            echo "backend=${{ steps.backend.outcome }}"
+            echo "frontend=${{ steps.frontend.outcome }}"
+            echo "smoke=${{ steps.smoke.outcome }}"
+          } > ci-out/SUMMARY.txt
+          cat ci-out/SUMMARY.txt
+          cd ci-out
+          git init -q -b ci-results
+          git config user.name "ci"; git config user.email "ci@users.noreply.github.com"
+          git add -A && git commit -qm "CI results for ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-results
+
+      - name: Fail if anything failed
+        if: always()
+        run: |
+          for s in "${{ steps.gates.outcome }}" "${{ steps.backend.outcome }}" "${{ steps.frontend.outcome }}" "${{ steps.smoke.outcome }}"; do
+            [ "$s" = "failure" ] && exit 1
+          done; exit 0
