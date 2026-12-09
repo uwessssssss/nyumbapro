@@ -438,7 +438,18 @@ OWNER_ID=$(echo "$BODY" | grep -oE '"id":"[0-9a-fA-F-]{36}"' | head -1 | grep -o
 req admin GET "/api/tax/owners/$OWNER_ID/summary";               check "owner tax summary (MRI/WHT)" 200 mri
 
 echo "═══ 5 · Dec 2026: credits, subscriptions, charge types ═══"
-# Credit notes are capped at what is owed, and DO reduce the balance.
+# Credit notes are capped at what is owed, and DO reduce the balance. The demo's
+# two invoices are fully paid by now, so first create a debt the honest way:
+# reverse the 36,750 M-Pesa payment from section 2.
+PAY_ID=$(req acct GET /api/payments; echo "$BODY" | python3 -c "
+import sys,json; d=json.load(sys.stdin)
+p=[x for x in d.get('items',[]) if float(x.get('amount') or x.get('amountKes') or 0)==36750 and x.get('status')!='Reversed']
+print(p[0]['id'] if p else '')" 2>/dev/null)
+if [ -n "$PAY_ID" ]; then
+  req mgr1 POST "/api/payments/$PAY_ID/reverse" '{"reason":"smoke"}';   check "manager BLOCKED from reversing a payment" 403 "" 401
+  req acct POST "/api/payments/$PAY_ID/reverse" '{"reason":""}';        check "reversal without a reason refused" 400 reason
+  req acct POST "/api/payments/$PAY_ID/reverse" '{"reason":"smoke: bounced"}'; check "[MUTATES] payment reversed" 200 ""
+else FAIL=$((FAIL+1)); echo "  ✗ could not find the 36,750 payment to reverse"; fi
 INV=$(req acct GET "/api/invoices?take=500"; echo "$BODY" | python3 -c "
 import sys,json; d=json.load(sys.stdin)
 c=[i for i in d.get('items',[]) if (i.get('balanceKes') or 0) > 10]
