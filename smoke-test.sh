@@ -119,7 +119,7 @@ req admin GET /api/platform/plans;                               check "company 
 
 echo "═══ 4f · Global search (role-scoped) ═══"
 req admin GET "/api/search?q=Mary";                              check "admin finds a tenant" 200 items
-req mgr GET "/api/search?q=Westlands";                           check "manager search is scoped" 200 items
+req mgr1 GET "/api/search?q=Westlands";                           check "manager search is scoped" 200 items
 req acct GET "/api/search?q=RENT";                               check "accountant can search payments" 200 items
 req tenant GET "/api/search?q=Mary";                             check "tenant BLOCKED from search" 403 "" 401
 
@@ -132,7 +132,7 @@ req acct GET /api/ledger/balance-sheet;                          check "balance 
 req dir GET /api/ledger/pnl;                                     check "director reads P&L" 200 netKes
 req acct POST /api/ledger/journal '{"memo":"unbalanced test","lines":[{"accountCode":"1000","debit":100,"credit":0},{"accountCode":"4000","debit":0,"credit":90}]}'
 check "lopsided entry REFUSED" 400 equal
-req mgr GET /api/ledger/accounts;                                check "manager BLOCKED from ledger" 403 "" 401
+req mgr1 GET /api/ledger/accounts;                                check "manager BLOCKED from ledger" 403 "" 401
 
 echo "═══ 4h · Bank reconciliation ═══"
 req acct POST /api/bank/import '{"items":[{"date":"2026-07-03","description":"MPESA TEST","reference":"ZZTEST123","amount":1500,"direction":"In"}]}'
@@ -141,7 +141,7 @@ req acct POST /api/bank/import '{"items":[{"date":"2026-07-03","description":"MP
 check "duplicate import SKIPPED" 200 already
 req acct GET /api/bank;                                          check "reconciliation board + variance" 200 unexplainedKes
 req acct POST /api/bank/auto-match;                              check "auto-match runs" 200 matched
-req mgr GET /api/bank;                                           check "manager BLOCKED from bank" 403 "" 401
+req mgr1 GET /api/bank;                                           check "manager BLOCKED from bank" 403 "" 401
 
 echo "═══ 4i · File storage ═══"
 req admin POST /api/files '{"entityKind":"Tenant","entityId":"00000000-0000-0000-0000-000000000001","category":"KYC","fileName":"id.txt","contentType":"text/plain","base64":"SGVsbG8gTnl1bWJhUHJv"}'
@@ -169,12 +169,12 @@ echo "═══ 4k · Aged receivables + rent roll ═══"
 req acct GET /api/receivables/aged;                              check "aged receivables + buckets" 200 d90_plus
 req acct GET /api/receivables/rent-roll;                         check "rent roll + occupancy" 200 occupancyPct
 req dir GET /api/receivables/aged;                               check "director reads aged" 200 totalKes
-req mgr GET /api/receivables/rent-roll;                          check "manager rent roll (scoped)" 200 summary
+req mgr1 GET /api/receivables/rent-roll;                          check "manager rent roll (scoped)" 200 summary
 req tenant GET /api/receivables/aged;                            check "tenant BLOCKED from receivables" 403 "" 401
 
 echo "═══ 4l · Work orders (maintenance lifecycle) ═══"
-req mgr GET /api/workorders;                                     check "work-order board + SLA summary" 200 overdue
-req mgr GET "/api/workorders?status=Open";                       check "filter by status" 200 items
+req mgr1 GET /api/workorders;                                     check "work-order board + SLA summary" 200 overdue
+req mgr1 GET "/api/workorders?status=Open";                       check "filter by status" 200 items
 req acct GET /api/workorders;                                    check "accountant sees the board" 200 summary
 req tenant GET /api/workorders;                                  check "tenant BLOCKED from board" 403 "" 401
 req tenant POST /api/portal/maintenance '{"title":"Smoke leak test","category":"Plumbing","priority":"Emergency"}'
@@ -184,7 +184,7 @@ echo "═══ 4m · Accounting export (QuickBooks / Xero / Excel) ═══"
 req acct GET /api/export/accounting/preview;                     check "export preview + balanced flag" 200 balanced
 req acct GET /api/export/accounting/journal-csv;                 check "journal CSV download" 200 ""
 req acct GET /api/export/accounting/quickbooks-iif;              check "QuickBooks IIF download" 200 ""
-req mgr GET /api/export/accounting/preview;                      check "manager BLOCKED (finance only)" 403 "" 401
+req mgr1 GET /api/export/accounting/preview;                      check "manager BLOCKED (finance only)" 403 "" 401
 req tenant GET /api/export/accounting/journal-csv;               check "tenant BLOCKED from export" 403 "" 401
 
 echo "═══ 4n · Property detail hub (the spine) ═══"
@@ -436,6 +436,40 @@ req admin GET "/api/reports/monthly/combined?period=$(date +%Y-%m)"; check "comb
 req admin GET /api/owners
 OWNER_ID=$(echo "$BODY" | grep -oE '"id":"[0-9a-fA-F-]{36}"' | head -1 | grep -oE '[0-9a-fA-F-]{36}')
 req admin GET "/api/tax/owners/$OWNER_ID/summary";               check "owner tax summary (MRI/WHT)" 200 mri
+
+echo "═══ 5 · Dec 2026: credits, subscriptions, charge types ═══"
+# Credit notes are capped at what is owed, and DO reduce the balance.
+INV=$(req acct GET "/api/invoices?take=500"; echo "$BODY" | python3 -c "
+import sys,json; d=json.load(sys.stdin)
+c=[i for i in d.get('items',[]) if (i.get('balanceKes') or 0) > 10]
+print(f\"{c[0]['id']} {c[0]['balanceKes']}\" if c else '')" 2>/dev/null)
+if [ -n "$INV" ]; then
+  INV_ID=${INV% *}; INV_BAL=${INV#* }
+  req acct POST /api/credit-notes "{\"invoiceId\":\"$INV_ID\",\"amount\":99999999,\"reason\":\"smoke over-credit\"}"
+  check "credit note above amount owed REFUSED" 400 "still owed"
+  req acct POST /api/credit-notes "{\"invoiceId\":\"$INV_ID\",\"amount\":5,\"reason\":\"smoke credit\"}"
+  check "[MUTATES] credit note within balance accepted" 200 ""
+  NEW_BAL=$(req acct GET "/api/invoices?take=500"; echo "$BODY" | python3 -c "
+import sys,json; d=json.load(sys.stdin)
+print(next((i['balanceKes'] for i in d.get('items',[]) if i['id']=='$INV_ID'), ''))" 2>/dev/null)
+  if python3 -c "import sys; sys.exit(0 if abs(float('$INV_BAL')-float('${NEW_BAL:-0}')-5) < 0.01 else 1)" 2>/dev/null; then
+    PASS=$((PASS+1)); echo "  ✓ credit note reduced the balance ($INV_BAL → $NEW_BAL)"
+  else FAIL=$((FAIL+1)); echo "  ✗ credit note did not reduce the balance ($INV_BAL → $NEW_BAL)"; fi
+fi
+# Subscription: banner state for any staff role; Paybill claim → platform confirm.
+req mgr1 GET /api/subscription/state;                             check "manager sees subscription state" 200 locked
+req tenant GET /api/subscription/state;                           check "tenant BLOCKED from subscription state" 403 "" 401
+req admin POST /api/subscription/payment '{"reference":"bad"}';   check "malformed M-Pesa code refused" 400 "M-Pesa code"
+req admin POST /api/subscription/payment '{"reference":"SMK4H7XQ2P"}'; check "[MUTATES] payment code sent for confirmation" 200 confirmation
+req plat GET /api/platform/companies;                             check "platform sees the pending payment" 200 SMK4H7XQ2P
+if [ -n "${ACACIA:-}" ]; then
+  req plat POST "/api/platform/companies/$ACACIA/confirm-payment"; check "[MUTATES] platform confirms → active" 200 "active until"
+  req admin GET /api/subscription;                                check "company now Active" 200 '"status":"Active"'
+fi
+req admin POST /api/subscription/change-plan '{"planCode":"agency"}'; check "plan change does not need payment to be recorded" 200 ""
+# Custom charge types can be created (billed from the next run).
+req admin POST /api/charge-types '{"name":"Smoke garbage","code":"SMKGARB","isRecurring":true,"defaultAmount":300,"isVatApplicable":true}'
+check "[MUTATES] recurring charge type created" 200 "" 201
 
 echo ""
 echo "═══════════════════════════════════"

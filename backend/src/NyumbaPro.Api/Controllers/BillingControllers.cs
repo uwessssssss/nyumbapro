@@ -671,9 +671,14 @@ public class InvoicesController : ControllerBase
         var scope = User.ScopedPropertyIds();
         var q = _db.Invoices.Include(i => i.Lines).AsQueryable();
         if (scope is not null) q = q.Where(i => scope.Contains(i.PropertyId));
-        var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
         var all = await q.OrderByDescending(i => i.IssuedAt).Take(Math.Clamp(take, 1, 500)).ToListAsync();
-        var alloc = BillingMath.Allocate(all, payments, await BillingMath.CreditsAsync(_db));
+        // Allocate across each shown tenant's FULL history, oldest first. Allocating
+        // over only the latest N invoices piled every shilling onto recent ones, so an
+        // old unpaid month looked paid and a paid recent month looked overpaid.
+        var tids = all.Select(i => i.TenantRecordId).Distinct().ToList();
+        var history = await _db.Invoices.Include(i => i.Lines).Where(i => tids.Contains(i.TenantRecordId)).ToListAsync();
+        var payments = await _db.Payments.Where(p => !p.IsReversed && tids.Contains(p.TenantRecordId)).ToListAsync();
+        var alloc = BillingMath.Allocate(history, payments, await BillingMath.CreditsAsync(_db));
         var items = all.Select(i => new
         {
             i.Id, i.UnitNumber, i.TenantName, i.Period,
