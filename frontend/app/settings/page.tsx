@@ -91,7 +91,7 @@ export default function SettingsPage() {
 
   if (!f) return <div className="st"><style>{staffStyles}</style><p className="st-muted" style={{ padding: 20 }}>Loading settings…</p></div>;
 
-  const set = (k: keyof typeof f, v: string | number) => setF({ ...f, [k]: v });
+  const set = (k: keyof typeof f, v: string | number | boolean) => setF({ ...f, [k]: v });
 
   return (
     <div className="st" style={{ maxWidth: 720 }}>
