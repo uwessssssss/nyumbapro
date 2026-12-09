@@ -169,7 +169,7 @@ echo "═══ 4k · Aged receivables + rent roll ═══"
 req acct GET /api/receivables/aged;                              check "aged receivables + buckets" 200 d90_plus
 req acct GET /api/receivables/rent-roll;                         check "rent roll + occupancy" 200 occupancyPct
 req dir GET /api/receivables/aged;                               check "director reads aged" 200 totalKes
-req mgr1 GET /api/receivables/rent-roll;                          check "manager rent roll (scoped)" 200 summary
+req mgr1 GET /api/receivables/rent-roll;                          check "manager BLOCKED from receivables (finance only)" 403 "" 401
 req tenant GET /api/receivables/aged;                            check "tenant BLOCKED from receivables" 403 "" 401
 
 echo "═══ 4l · Work orders (maintenance lifecycle) ═══"
@@ -443,6 +443,11 @@ INV=$(req acct GET "/api/invoices?take=500"; echo "$BODY" | python3 -c "
 import sys,json; d=json.load(sys.stdin)
 c=[i for i in d.get('items',[]) if (i.get('balanceKes') or 0) > 10]
 print(f\"{c[0]['id']} {c[0]['balanceKes']}\" if c else '')" 2>/dev/null)
+req acct GET "/api/invoices?take=500"
+echo "      invoices: HTTP $CODE · $(echo "$BODY" | python3 -c "
+import sys,json; d=json.load(sys.stdin); b=[i.get('balanceKes') or 0 for i in d.get('items',[])]
+print(f'{len(b)} listed, {sum(1 for x in b if x>10)} with money owed, max balance {max(b) if b else 0}')" 2>&1 | tail -1)"
+if [ -z "$INV" ]; then FAIL=$((FAIL+1)); echo "  ✗ no unpaid invoice found to test credit notes against"; fi
 if [ -n "$INV" ]; then
   INV_ID=${INV% *}; INV_BAL=${INV#* }
   req acct POST /api/credit-notes "{\"invoiceId\":\"$INV_ID\",\"amount\":99999999,\"reason\":\"smoke over-credit\"}"
