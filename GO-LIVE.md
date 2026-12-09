@@ -4,22 +4,17 @@ Audit of 2 Dec 2026. Fixed items are in git history; this file is what is left.
 
 ## 1 · Must do before the first real customer
 
-- [ ] **Compile and run.** The audit environment had no .NET SDK or npm access, so none of the
-      Dec 2026 fixes have been compiled. On Ubuntu:
-      ```bash
-      cd backend && dotnet build -warnaserror
-      cd ../frontend && npm install && npm run build
-      cd .. && ./check.sh && ./smoke-test.sh
-      ```
-- [ ] **Commit a lockfile.** There is no `package-lock.json`, so every build can pull different
-      versions. Run `npm install` once and commit the lockfile.
-- [ ] **Switch from `EnsureCreated` to EF migrations.** `EnsureCreated` builds the schema once and
-      never changes it again. The first new column after launch will break production.
+- [x] **Compiles.** GitHub Actions (`.github/workflows/ci.yml`) builds backend + frontend on every push,
+      boots the API on Postgres 16, runs `smoke-test.sh` (203 checks, every role) and reboots on the
+      same database. Green since 10 Dec 2026. Results also land on the `ci-results` branch.
+- [x] **Lockfile committed** (`frontend/package-lock.json`, Next 14.2.35).
+- [~] **Schema changes on existing databases.** `Data/SchemaUpgrade.cs` patches databases created
+      before Dec 2026 on every start (idempotent). Still do real EF migrations before your next model change:
       ```bash
       dotnet tool install --global dotnet-ef
       cd backend/src/NyumbaPro.Api && dotnet ef migrations add Initial
       ```
-      Then replace `db.Database.EnsureCreated()` with `db.Database.Migrate()` in Program.cs.
+      then replace `EnsureCreated()` + `SchemaUpgrade.Apply` with `db.Database.Migrate()`.
 - [ ] **Set the environment** (see `.env.example`): `Jwt__SigningKey` (32+ random bytes),
       `DATABASE_URL`, `PLATFORM_ADMIN_EMAIL` / `PLATFORM_ADMIN_PASSWORD` (12+ chars),
       `Cors__Origins`, `Mpesa__CallbackSecret`, `SEED_DEMO=false`, `NEXT_PUBLIC_DEMO=false`.
