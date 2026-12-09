@@ -229,7 +229,8 @@ app.Use(async (ctx, next) =>
 
     // A deactivated user's 12-hour token must stop working now, not at expiry.
     // Checked against the database, cached for 60 seconds per user.
-    if (ctx.User.Identity?.IsAuthenticated == true && Guid.TryParse(ctx.User.FindFirst("sub")?.Value, out var uid))
+    if (ctx.User.Identity?.IsAuthenticated == true
+        && Guid.TryParse(ctx.User.FindFirst("login_uid")?.Value ?? ctx.User.FindFirst("sub")?.Value, out var uid))
     {
         var cache = ctx.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
         var active = await cache.GetOrCreateAsync($"user-active:{uid}", async e =>

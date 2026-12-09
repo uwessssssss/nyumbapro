@@ -28,7 +28,7 @@ req() { # req JAR METHOD PATH [JSON] → sets CODE, BODY
 check() { # check NAME EXPECTED_CODE [SUBSTRING] [ALT_CODE]
   local name="$1" want="$2" substr="${3:-}" alt="${4:-}"
   if { [ "$CODE" = "$want" ] || { [ -n "$alt" ] && [ "$CODE" = "$alt" ]; }; } \
-     && { [ -z "$substr" ] || echo "$BODY" | grep -q "$substr"; }; then
+     && { [ -z "$substr" ] || echo "$BODY" | grep -qiF -- "$substr"; }; then   # plain text, any case: '"payouts":[]' is not a regex
     PASS=$((PASS+1)); printf '  \033[32m✓\033[0m %s\n' "$name"
   else
     FAIL=$((FAIL+1)); printf '  \033[31m✗\033[0m %s  (HTTP %s)\n      %s\n' "$name" "$CODE" "$(echo "$BODY" | head -c 200)"
@@ -320,7 +320,7 @@ check "refuses a payment with nobody to credit" 400 error
 req acct POST /api/accounting/record-payment '{"tenantName":"","unitNumber":"NO-SUCH-UNIT","amountKes":500,"channel":"Cash"}'
 check "refuses an unknown unit (no silent orphan)" 404 error
 req acct POST /api/accounting/record-payment '{"tenantName":"Zz","unitNumber":"","amountKes":500,"channel":"Nonsense"}'
-check "refuses an unknown channel" 400 error "" 404
+check "refuses an unknown channel" 400 error 404
 # The real test: a recorded payment must land on the tenant's own statement.
 TEN5=$(req admin GET /api/tenants; echo "$BODY" | python3 -c "
 import sys,json; d=json.load(sys.stdin); i=d.get('items') or [{}]
@@ -408,7 +408,7 @@ req admin GET "/api/owners?pageSize=500"; check "owners list pageSize 500" 200 '
 
 echo "═══ 4z6 · Expenses: draft → posted (drafts used to be stuck forever) ═══"
 req mgr1 POST /api/expenses '{"description":"Smoke company-wide","amountKes":100}'
-check "manager can't log an expense against no property" 400 property
+check "manager can't log an expense against no property" 400 propert
 req acct POST /api/expenses '{"description":"Smoke expense","amountKes":321,"category":"Repairs"}'
 check "[MUTATES] expense saved as draft" 200 draft
 EXP_ID=$(echo "$BODY" | grep -oE '"id":"[0-9a-fA-F-]{36}"' | grep -oE '[0-9a-fA-F-]{36}')

@@ -68,7 +68,7 @@ public class AuthService
                     Id = person.Id, FullName = person.FullName, Email = person.Email,
                     TenantId = chosen.CompanyTenantId, Role = chosen.Role, LinkedRecordId = chosen.LinkedRecordId,
                 };
-                return new LoginResult(MintToken(ghost), chosen.Role.ToString(), person.FullName, person.Email);
+                return new LoginResult(MintToken(ghost, loginUserId: user.Id), chosen.Role.ToString(), person.FullName, person.Email);
             }
         }
 
@@ -87,11 +87,14 @@ public class AuthService
         return new LoginResult(MintToken(user, propertyIds), user.Role.ToString(), user.FullName, user.Email);
     }
 
-    private string MintToken(AppUser user, string? propertyIds = null)
+    private string MintToken(AppUser user, string? propertyIds = null, Guid? loginUserId = null)
     {
         var claims = new List<Claim>
         {
             new("sub", user.Id.ToString()),
+            // The AppUser that actually signed in. Differs from "sub" for multi-company
+            // people (sub = Person id there). The deactivation check keys on this.
+            new("login_uid", (loginUserId ?? user.Id).ToString()),
             new("name", user.FullName),
             new("email", user.Email),
             new("tenant_id", user.TenantId.ToString()),

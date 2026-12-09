@@ -19,6 +19,11 @@ namespace NyumbaPro.Api.Controllers;
 [Tags("M-Pesa (Daraja)")]
 public class MpesaController : ControllerBase
 {
+    /// <summary>Safaricom's documented reply is {"ResultCode":0,"ResultDesc":"Accepted"} —
+    /// PascalCase. ASP.NET camel-cases by default, so write it with plain options.</summary>
+    private static JsonResult Daraja(int code, string desc, int status = 200) =>
+        new(new { ResultCode = code, ResultDesc = desc }, new System.Text.Json.JsonSerializerOptions()) { StatusCode = status };
+
     private readonly DarajaClient _daraja;
     private readonly AppDbContext _db;
     private readonly ILogger<MpesaController> _log;
@@ -72,12 +77,12 @@ public class MpesaController : ControllerBase
         if (!CallbackAuthentic())
         {
             _log.LogWarning("[C2B] rejected a callback with a bad or missing secret (trans={Trans})", dto.TransID);
-            return Unauthorized(new { ResultCode = 1, ResultDesc = "Rejected" });
+            return Daraja(1, "Rejected", 401);
         }
         var result = await IngestC2b(dto);
         // Daraja expects this exact acknowledgement shape.
         _log.LogInformation("[C2B] {Trans} {Amount} ref={Ref} → {Status}", dto.TransID, dto.TransAmount, dto.BillRefNumber, result);
-        return Ok(new { ResultCode = 0, ResultDesc = "Accepted" });
+        return Daraja(0, "Accepted");
     }
 
     public record SimulateC2b(decimal AmountKes, string BillRefNumber, string Phone, string PayerName);
@@ -88,7 +93,9 @@ public class MpesaController : ControllerBase
     public async Task<ActionResult> C2bSimulate(SimulateC2b dto)
     {
         var fake = new C2bPayload(
-            $"S{DateTime.UtcNow:yyMMddHHmmss}", dto.AmountKes, dto.Phone,
+            // Random, like a real receipt: a per-second stamp collided when two were sent
+            // in the same second, and the second payment was dropped as a "retry".
+            $"SIM{Guid.NewGuid().ToString("N")[..7].ToUpperInvariant()}", dto.AmountKes, dto.Phone,
             dto.BillRefNumber, dto.PayerName, null);
         var status = await IngestC2b(fake);
         return Ok(new { message = status, simulated = true });
@@ -243,13 +250,13 @@ public class MpesaController : ControllerBase
         if (!CallbackAuthentic())
         {
             _log.LogWarning("[M-Pesa callback] rejected — bad or missing secret");
-            return Unauthorized(new { ResultCode = 1, ResultDesc = "Rejected" });
+            return Daraja(1, "Rejected", 401);
         }
 
         // In production: parse the callback, find the CheckoutRequestID, mark the
         // payment matched, allocate it, issue the eTIMS invoice. Logged here.
         _log.LogInformation("[M-Pesa callback] {Payload}", payload?.ToString());
-        return Ok(new { ResultCode = 0, ResultDesc = "Accepted" });
+        return Daraja(0, "Accepted");
     }
 }
 
