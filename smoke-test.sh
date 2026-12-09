@@ -458,7 +458,15 @@ req acct GET "/api/invoices?take=500"
 echo "      invoices: HTTP $CODE · $(echo "$BODY" | python3 -c "
 import sys,json; d=json.load(sys.stdin); b=[i.get('balanceKes') or 0 for i in d.get('items',[])]
 print(f'{len(b)} listed, {sum(1 for x in b if x>10)} with money owed, max balance {max(b) if b else 0}')" 2>&1 | tail -1)"
-if [ -z "$INV" ]; then FAIL=$((FAIL+1)); echo "  ✗ no unpaid invoice found to test credit notes against"; fi
+if [ -z "$INV" ]; then
+  # Demo tenants are in credit (years of seeded payments, one invoice each), so every
+  # invoice is settled: then ANY credit note must be refused — nothing is owed.
+  PAID_INV=$(echo "$BODY" | python3 -c "import sys,json; d=json.load(sys.stdin); i=d.get('items') or [{}]; print(i[0].get('id',''))" 2>/dev/null)
+  if [ -n "$PAID_INV" ]; then
+    req acct POST /api/credit-notes "{\"invoiceId\":\"$PAID_INV\",\"amount\":5,\"reason\":\"smoke\"}"
+    check "credit note on a fully paid invoice REFUSED" 400 "still owed"
+  fi
+fi
 if [ -n "$INV" ]; then
   INV_ID=${INV% *}; INV_BAL=${INV#* }
   req acct POST /api/credit-notes "{\"invoiceId\":\"$INV_ID\",\"amount\":99999999,\"reason\":\"smoke over-credit\"}"
