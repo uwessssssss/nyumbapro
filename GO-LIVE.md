@@ -4,17 +4,16 @@ Audit of 2 Dec 2026. Fixed items are in git history; this file is what is left.
 
 ## 1 · Must do before the first real customer
 
-- [x] **Compiles.** GitHub Actions (`.github/workflows/ci.yml`) builds backend + frontend on every push,
-      boots the API on Postgres 16, runs `smoke-test.sh` (203 checks, every role) and reboots on the
-      same database. Green since 10 Dec 2026. Results also land on the `ci-results` branch.
+- [x] **Compiles and runs on PostgreSQL.** CI (`.github/workflows/ci.yml`) on every push: backend + frontend
+      build, API on Postgres 16, `smoke-test.sh` (205 checks, every role), live subscription-lock test,
+      upgrade of a pre-migration database, and a browser audit of 114 page views (9 roles × desktop/phone:
+      crashes, console errors, failed calls, login bounces, phone overflow). Results: `ci-results` branch.
 - [x] **Lockfile committed** (`frontend/package-lock.json`, Next 14.2.35).
-- [~] **Schema changes on existing databases.** `Data/SchemaUpgrade.cs` patches databases created
-      before Dec 2026 on every start (idempotent). Still do real EF migrations before your next model change:
-      ```bash
-      dotnet tool install --global dotnet-ef
-      cd backend/src/NyumbaPro.Api && dotnet ef migrations add Initial
-      ```
-      then replace `EnsureCreated()` + `SchemaUpgrade.Apply` with `db.Database.Migrate()`.
+- [x] **EF migrations.** `Data/Migrations/*_Initial`. Startup runs `DatabaseBootstrap.Migrate`, which also
+      adopts databases made by the old `EnsureCreated()` (tested in CI). Next schema change:
+      `cd backend/src/NyumbaPro.Api && dotnet ef migrations add <Name> -o Data/Migrations` and commit.
+- [ ] **Look at it as a human once.** The robot checks that pages work, not that they make sense to a
+      landlord. Screenshots of every page are on the `ci-results` branch under `screens/`.
 - [ ] **Set the environment** (see `.env.example`): `Jwt__SigningKey` (32+ random bytes),
       `DATABASE_URL`, `PLATFORM_ADMIN_EMAIL` / `PLATFORM_ADMIN_PASSWORD` (12+ chars),
       `Cors__Origins`, `Mpesa__CallbackSecret`, `SEED_DEMO=false`, `NEXT_PUBLIC_DEMO=false`.
@@ -34,6 +33,9 @@ Audit of 2 Dec 2026. Fixed items are in git history; this file is what is left.
   charges are excluded from owner payouts.
 
 ## 3 · Known limits (fine at launch)
+
+- Advance rent shows as a NEGATIVE Accounts receivable (1100) on the ledger instead of a
+  "Tenant prepayments" liability. Totals are right; the balance-sheet presentation is not.
 
 - A manager's property access is baked into the login token. It refreshes on the next sign-in, not instantly.
 - Rate limits and login lockout are in-memory per server. Move them to Redis if you run more than one API instance.
