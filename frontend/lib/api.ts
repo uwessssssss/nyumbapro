@@ -266,7 +266,7 @@ export const api = {
   tenantStatement: (tenantId: string) => get<{
     tenantId: string; tenantName: string; unitNumber: string | null; phone: string | null;
     totalBilledKes: number; totalPaidKes: number; balanceKes: number; depositsHeldKes: number;
-    byCharge: { chargeType: string; billedKes: number; paidKes: number; balanceKes: number }[];
+    byCharge: { chargeType: string; billedKes: number; paidKes: number; balanceKes: number; label?: string }[];
     ledger: { date: string; kind: string; detail: string; chargeKes: number; paymentKes: number; runningKes: number }[];
     deposits: { depositType: string; amountKes: number; status: string; note: string | null }[];
   }>(`/statement/${tenantId}`),
@@ -298,7 +298,7 @@ export const api = {
   myStatement: () => get<{
     tenantId: string; tenantName: string; unitNumber: string | null; phone: string | null;
     totalBilledKes: number; totalPaidKes: number; balanceKes: number; depositsHeldKes: number;
-    byCharge: { chargeType: string; billedKes: number; paidKes: number; balanceKes: number }[];
+    byCharge: { chargeType: string; billedKes: number; paidKes: number; balanceKes: number; label?: string }[];
     ledger: { date: string; kind: string; detail: string; chargeKes: number; paymentKes: number; runningKes: number }[];
     deposits: { depositType: string; amountKes: number; status: string; note: string | null }[];
   }>("/portal/statement"),

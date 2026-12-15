@@ -273,7 +273,7 @@ export default function TenantPortal() {
                 return (
                   <div key={c.chargeType} className="tp-stmt-row">
                     <div className="tp-stmt-left">
-                      <span className="tp-stmt-charge">{portalChargeLabel(c.chargeType)}</span>
+                      <span className="tp-stmt-charge">{c.label ?? portalChargeLabel(c.chargeType)}</span>
                       <span className="tp-stmt-sub">{money(c.paidKes)} paid of {money(c.billedKes)}</span>
                     </div>
                     <span className={`tp-stmt-bal ${owing ? "is-owed" : "is-clear"}`}>

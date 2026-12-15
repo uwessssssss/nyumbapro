@@ -32,6 +32,8 @@ public class ChargeTypesController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(dto.Name)) return BadRequest(new { error = "Name required." });
         if (await _db.ChargeTypes.AnyAsync(c => c.Code == dto.Code)) return Conflict(new { error = "Code already exists." });
+        if (ChargeTypes.IsBuiltIn(dto.Code ?? "", dto.Name ?? ""))
+            return BadRequest(new { error = "Rent, service charge, water, penalties and deposits are already billed from each lease — add only extra charges (garbage, security, parking…)." });
         var c = new ChargeType { Name = dto.Name.Trim(), Code = dto.Code.Trim().ToUpperInvariant(), IsRecurring = dto.IsRecurring, DefaultAmount = dto.DefaultAmount, IsVatApplicable = dto.IsVatApplicable };
         _db.ChargeTypes.Add(c); await _db.SaveChangesAsync();
         return Ok(new { id = c.Id, message = $"{c.Name} added." });

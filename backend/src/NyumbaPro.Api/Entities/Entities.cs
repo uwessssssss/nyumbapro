@@ -816,6 +816,19 @@ public static class ChargeTypes
     /// <summary>VAT charged on a VAT-able custom charge — a liability, not income.</summary>
     public const string Vat = "VAT";
 
+    /// <summary>
+    /// Catalogue entries that mirror what billing ALREADY charges from the lease/unit
+    /// (rent, service charge, water, penalties, deposits). Billing them again as a
+    /// custom charge doubled them — so they are never billed from the catalogue.
+    /// </summary>
+    public static bool IsBuiltIn(string code, string name)
+    {
+        static string N(string x) => new string(x.Where(char.IsLetter).ToArray()).ToLowerInvariant();
+        var c = N(code); var n = N(name);
+        string[] builtIn = { "rent", "service", "servicecharge", "sc", "water", "waterbill", "penalty", "latepenalty", "latefee", "deposit", "securitydeposit", "vat" };
+        return builtIn.Contains(c) || builtIn.Contains(n);
+    }
+
     /// <summary>Which charges a payment settles first. Custom charges (garbage,
     /// security…) after water; penalties always last.</summary>
     public static int Rank(string type) => type switch

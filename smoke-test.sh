@@ -491,6 +491,12 @@ if [ -n "${ACACIA:-}" ]; then
   req admin GET /api/subscription;                                check "company now Active" 200 '"status":"Active"'
 fi
 req admin POST /api/subscription/change-plan '{"planCode":"agency"}'; check "plan change does not need payment to be recorded" 200 ""
+# Built-in charges in the catalogue must never be billed twice.
+req admin POST /api/charge-types '{"name":"Service Charge","code":"SC2","isRecurring":true,"defaultAmount":5000,"isVatApplicable":false}'
+check "catalogue refuses a duplicate of a built-in charge" 400 "already billed"
+req tenant GET /api/portal/statement
+if echo "$BODY" | grep -qiF '"chargeType":"SERVICE"'; then FAIL=$((FAIL+1)); echo "  ✗ tenant billed service charge TWICE (catalogue SERVICE + built-in)"
+else PASS=$((PASS+1)); echo "  ✓ no double-billed service charge on the tenant statement"; fi
 # Custom charge types can be created (billed from the next run).
 req admin POST /api/charge-types '{"name":"Smoke garbage","code":"SMKGARB","isRecurring":true,"defaultAmount":300,"isVatApplicable":true}'
 check "[MUTATES] recurring charge type created" 200 "" 201

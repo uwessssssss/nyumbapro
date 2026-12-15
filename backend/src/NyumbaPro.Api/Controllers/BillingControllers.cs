@@ -135,7 +135,8 @@ public class AutomationController : ControllerBase
         // Custom charges from Settings → Charge types: every recurring one with an
         // amount goes on every invoice (garbage, security, parking…). Before this they
         // could be created but were never billed.
-        var extras = await _db.ChargeTypes.Where(c => c.IsRecurring && c.DefaultAmount > 0).OrderBy(c => c.Name).ToListAsync();
+        var extras = (await _db.ChargeTypes.Where(c => c.IsRecurring && c.DefaultAmount > 0).OrderBy(c => c.Name).ToListAsync())
+            .Where(c => !ChargeTypes.IsBuiltIn(c.Code, c.Name)).ToList();
         var vatPct = cfg?.VatRatePct ?? 16;
         var readings = await _db.WaterReadings.Where(w => w.Period == period).ToListAsync();
 

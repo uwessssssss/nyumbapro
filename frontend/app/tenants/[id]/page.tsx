@@ -235,7 +235,7 @@ export default function TenantDetail() {
                     return (
                       <div key={c.chargeType} className="td-charge">
                         <div className="td-charge-top">
-                          <span className="td-charge-n">{chargeLabel(c.chargeType)}</span>
+                          <span className="td-charge-n">{c.label ?? chargeLabel(c.chargeType)}</span>
                           <span className={`st-num ${c.balanceKes > 0 ? "st-neg" : "st-muted"}`} style={{ fontWeight: 600, fontSize: 13 }}>
                             {c.balanceKes > 0 ? `${kes(c.balanceKes)} due` : "Paid up"}
                           </span>

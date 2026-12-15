@@ -27,7 +27,7 @@ public class StatementController : ControllerBase
     private readonly AppDbContext _db;
     public StatementController(AppDbContext db) => _db = db;
 
-    public record ChargeRow(string ChargeType, decimal BilledKes, decimal PaidKes, decimal BalanceKes);
+    public record ChargeRow(string ChargeType, decimal BilledKes, decimal PaidKes, decimal BalanceKes, string Label);
     public record LedgerRow(DateTime Date, string Kind, string Detail, decimal ChargeKes, decimal PaymentKes, decimal RunningKes);
     public record DepositRow(string DepositType, decimal AmountKes, string Status, string? Note);
     public record TenantStatement(
@@ -89,11 +89,19 @@ public class StatementController : ControllerBase
         var chargeTypes = billedByType.Keys.Union(paidByType.Keys)
             .OrderBy(ChargeTypes.Rank).ThenBy(t => t)
             .ToList();
+        // Human names: custom charges are stored by code ("SMKGARB") — show "Garbage".
+        var customNames = await _db.ChargeTypes.ToDictionaryAsync(c => c.Code, c => c.Name);
+        string Label(string t) => t switch
+        {
+            ChargeTypes.Rent => "Rent", ChargeTypes.ServiceCharge => "Service charge", ChargeTypes.Water => "Water",
+            ChargeTypes.Penalty => "Late penalty", ChargeTypes.Vat => "VAT",
+            _ => customNames.GetValueOrDefault(t) ?? t,
+        };
         var byCharge = chargeTypes.Select(t =>
         {
             var billed = billedByType.GetValueOrDefault(t);
             var paid = paidByType.GetValueOrDefault(t);
-            return new ChargeRow(t, billed, paid, billed - paid);
+            return new ChargeRow(t, billed, paid, billed - paid, Label(t));
         }).ToList();
 
         // ── the running-account ledger: charges (invoices) + credits (payments),
