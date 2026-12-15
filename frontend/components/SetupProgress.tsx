@@ -89,7 +89,7 @@ export function SetupStrip({ steps, dismissed, onDismiss }: {
         <button className="stp-x" onClick={onDismiss} aria-label="Hide setup progress for now">×</button>
       </div>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .stp { position:relative; margin:0 0 14px; border:1px solid #CBE2DD; border-radius:13px;
           background:linear-gradient(135deg,#F2F8F6,#EAF4F2); overflow:hidden; }
         .stp-bar { height:3px; background:#DCEAE6; }
@@ -113,7 +113,7 @@ export function SetupStrip({ steps, dismissed, onDismiss }: {
           .stp-go { margin-left:0; }
           .stp-all { display:none; }
         }
-      `}</style>
+      ` }} />
     </div>
   );
 }

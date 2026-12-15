@@ -26,8 +26,11 @@ builder.Services.AddMemoryCache();
 // otherwise in-memory so the app still boots for a quick look with no DB.
 // Set it via the DATABASE_URL / ConnectionStrings__Default env var, or
 // "ConnectionStrings:Default" in appsettings. Neon/Render URLs work directly.
-var connString = cfg.GetConnectionString("Default")
-                 ?? Environment.GetEnvironmentVariable("DATABASE_URL");
+// NB: appsettings.json ships "Default": "" — an EMPTY string, which `??` does not skip.
+// That silently ignored DATABASE_URL and fell back to in-memory. Treat blank as unset.
+static string? Blank(string? v) => string.IsNullOrWhiteSpace(v) ? null : v;
+var connString = Blank(cfg.GetConnectionString("Default"))
+                 ?? Blank(Environment.GetEnvironmentVariable("DATABASE_URL"));
 var usingPostgres = !string.IsNullOrWhiteSpace(connString);
 
 builder.Services.AddDbContext<AppDbContext>(o =>
@@ -166,6 +169,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 });
 
 var app = builder.Build();
+app.Logger.LogInformation("Database: {Db}", usingPostgres ? "PostgreSQL" : "in-memory (demo only — data is lost on restart)");
 
 app.UseForwardedHeaders();
 // Baseline browser protections on every response.

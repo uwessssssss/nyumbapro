@@ -77,6 +77,7 @@ jobs:
           set -o pipefail
           dotnet run --no-build -c Release --project backend/src/NyumbaPro.Api > ci-out/api.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://localhost:8080/api/signup/plans >/dev/null 2>&1 && break; sleep 2; done
+          grep -q "Database: PostgreSQL" ci-out/api.log || { echo "API is NOT on Postgres"; grep -i database ci-out/api.log; exit 1; }
           bash smoke-test.sh http://localhost:8080 2>&1 | tee ci-out/smoke.log
           # Second boot on the SAME database: proves SchemaUpgrade + seeding are re-runnable.
           kill %1 || true; sleep 3

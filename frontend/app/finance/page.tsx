@@ -67,7 +67,7 @@ export default function FinancePage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <header className="st-head">
         <div>
           <p className="st-eyebrow">Finance controls</p>
@@ -230,14 +230,14 @@ export default function FinancePage() {
       )}
 
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .st-rtabs { display:flex; gap:2px; border-bottom:1px solid var(--line); margin-bottom:16px; }
         .st-rtab { background:none; border:none; padding:10px 15px; font-size:13.5px; font-family:'Inter',sans-serif; color:var(--ink2); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
         .st-rtab.is-on { color:var(--teal); font-weight:600; border-bottom-color:var(--teal); }
         .st-wo-grid { grid-template-columns: 1.3fr .9fr 1.8fr .9fr 1.4fr; }
         .st-cn-grid { grid-template-columns: 1fr .9fr 2fr .8fr; }
         .st-po-grid { grid-template-columns: 1.3fr .8fr 1fr .9fr 1fr .8fr 1fr; }
-      `}</style>
+      ` }} />
     </div>
   );
 }

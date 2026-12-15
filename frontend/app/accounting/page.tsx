@@ -171,8 +171,8 @@ export default function AccountingPage() {
 
   const net = useCountUp(summary?.netCollectedKes ?? 0, ready);
 
-  if (err) return <div className="ac"><style>{styles}</style><div className="ac-error">Couldn’t load the workspace: {err}. Is the backend running?</div></div>;
-  if (!summary) return <div className="ac"><style>{styles}</style><div className="ac-loading">Balancing the books…</div></div>;
+  if (err) return <div className="ac"><style dangerouslySetInnerHTML={{ __html: styles }} /><div className="ac-error">Couldn’t load the workspace: {err}. Is the backend running?</div></div>;
+  if (!summary) return <div className="ac"><style dangerouslySetInnerHTML={{ __html: styles }} /><div className="ac-loading">Balancing the books…</div></div>;
 
   const review = recon.filter((r) => r.status === "Needs review");
   const settled = recon.filter((r) => r.status !== "Needs review");
@@ -190,7 +190,7 @@ export default function AccountingPage() {
 
   return (
     <div className="ac">
-      <style>{styles}</style>
+      <style dangerouslySetInnerHTML={{ __html: styles }} />
 
       {/* Tenants pay by Till / agent / cash and then report it. Nothing moves
           their balance until someone here checks the statement and confirms. */}
@@ -221,7 +221,7 @@ export default function AccountingPage() {
               </div>
             ))}
           </div>
-          <style>{`
+          <style dangerouslySetInnerHTML={{ __html: `
             .ac-cl { margin:0 0 16px; padding:16px 18px; border-radius:16px; background:#F1F7F5; border:1px solid #C9E0DA; }
             .ac-cl-t { margin:0 0 4px; font-size:14.5px; font-weight:700; color:#0B5C55; font-variant-numeric:tabular-nums; }
             .ac-cl-s { margin:0; font-size:12.5px; color:#54655F; line-height:1.55; max-width:70ch; }
@@ -235,7 +235,7 @@ export default function AccountingPage() {
               border:1px solid #DCE6E2; border-radius:8px; padding:5px 9px; width:fit-content; overflow-wrap:anywhere; }
             .ac-cl-acts { display:flex; gap:6px; }
             @media (max-width:820px){ .ac-cl-row { grid-template-columns:1fr 1fr; } .ac-cl-acts { grid-column:1 / -1; } }
-          `}</style>
+          ` }} />
         </section>
       )}
 
@@ -292,7 +292,7 @@ export default function AccountingPage() {
             </div>
           )}
 
-          <style>{`
+          <style dangerouslySetInnerHTML={{ __html: `
             .ac-orph { margin:0 0 16px; padding:16px 18px; border-radius:16px; background:#FBF6EC; border:1px solid #E8D3AE; }
             .ac-orph-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
             .ac-orph-t { margin:0 0 4px; font-size:14.5px; font-weight:700; color:#8E5712; font-variant-numeric:tabular-nums; }
@@ -313,7 +313,7 @@ export default function AccountingPage() {
             .ac-orph-assign { display:flex; gap:6px; align-items:center; }
             .ac-orph-assign .ac-in { min-width:180px; }
             @media (max-width:820px){ .ac-orph-row { grid-template-columns:1fr; gap:8px; } .ac-orph-assign .ac-in { min-width:0; flex:1; } }
-          `}</style>
+          ` }} />
         </section>
       )}
 

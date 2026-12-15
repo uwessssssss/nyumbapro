@@ -35,7 +35,7 @@ export default function UsersPage() {
 
   return (
     <div className="st" style={{ maxWidth: 880 }}>
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <header className="st-head">
         <div>
           <p className="st-eyebrow">Team</p>
@@ -79,7 +79,7 @@ export default function UsersPage() {
       </div>
 
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`.st-us-grid { grid-template-columns: 1.2fr 1.5fr 1fr .8fr .9fr; }`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `.st-us-grid { grid-template-columns: 1.2fr 1.5fr 1fr .8fr .9fr; }` }} />
     </div>
   );
 }

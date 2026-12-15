@@ -103,7 +103,7 @@ export default function BrokerPage() {
 
       {toast && <div className="bk-toast">{toast}</div>}
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         /* money is the subject here too — lining figures so columns align */
 .bk, .bk * { font-variant-numeric:tabular-nums; }
 .bk { min-height:100vh; background:#FBF7F0; font-family:'Inter',system-ui,sans-serif; padding:30px clamp(18px,4vw,56px) 60px; color:#2B2318; }
@@ -191,7 +191,7 @@ export default function BrokerPage() {
         /* Grid children refuse to shrink below their content unless told otherwise,
            so one long name or reference knocks a row out of alignment. */
         .bk [style*="grid"] > *, .bk [class*="grid"] > * { min-width:0; overflow-wrap:anywhere; }
-      `}</style>
+      ` }} />
     </div>
   );
 }

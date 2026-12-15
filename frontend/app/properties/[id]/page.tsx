@@ -28,11 +28,11 @@ export default function PropertyDetailPage() {
     api.propertyDetail(id).then(setD).catch((e) => setErr((e as Error).message)).finally(() => setLoading(false));
   }, [id]);
 
-  if (loading) return <div className="st"><style>{staffStyles}</style><div className="st-card"><Skeleton rows={8} cols="1.4fr 1fr 1fr 1fr" /></div></div>;
+  if (loading) return <div className="st"><style dangerouslySetInnerHTML={{ __html: staffStyles }} /><div className="st-card"><Skeleton rows={8} cols="1.4fr 1fr 1fr 1fr" /></div></div>;
 
   if (err || !d) return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <p className="st-sub"><Link href="/properties" style={{ color: "var(--teal)" }}>← Back to properties</Link></p>
       <div className="st-card"><EmptyState icon={<Icon name="building" size={20} />} title="Property not found" hint={err ?? "It may have been removed, or you don't have access to it."} /></div>
     </div>
@@ -40,7 +40,7 @@ export default function PropertyDetailPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
 
       {/* breadcrumb — the spine made visible */}
       <nav className="st-crumbs">
@@ -138,7 +138,7 @@ export default function PropertyDetailPage() {
         )}
       </div>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .st-crumbs { display:flex; align-items:center; gap:8px; font-size:12.5px; margin-bottom:14px; }
         .st-crumbs a { color:var(--teal); text-decoration:none; }
         .st-crumbs a:hover { text-decoration:underline; }
@@ -153,7 +153,7 @@ export default function PropertyDetailPage() {
         .st-dot { display:inline-block; width:7px; height:7px; border-radius:99px; margin-left:8px; vertical-align:middle; }
         .st-dot--ok { background:var(--teal); }
         .st-dot--warn { background:var(--amber); }
-      `}</style>
+      ` }} />
     </div>
   );
 }

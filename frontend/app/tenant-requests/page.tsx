@@ -69,7 +69,7 @@ export default function TenantRequestsPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <header className="st-head">
         <div>
           <p className="st-eyebrow">Tenant requests</p>
@@ -166,7 +166,7 @@ export default function TenantRequestsPage() {
 
       {toast && <div className="st-toast">{toast}</div>}
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .st-badge { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 5px; margin-left:7px; border-radius:99px; background:var(--clay, #C56A3E); color:#fff; font-size:11px; font-weight:700; }
         .st-msg { border:1px solid var(--line); border-radius:14px; padding:15px 16px; margin-bottom:12px; }
         .st-msg-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:8px; }
@@ -175,7 +175,7 @@ export default function TenantRequestsPage() {
         .st-msg-reply-by { font-size:11px; font-weight:700; color:var(--teal, #0B5C55); }
         .st-msg-reply p { font-size:12.5px; color:var(--ink); margin:4px 0 0; line-height:1.5; white-space:pre-wrap; }
         .st-msg-actions { display:flex; justify-content:space-between; align-items:center; margin-top:12px; }
-      `}</style>
+      ` }} />
     </div>
   );
 }

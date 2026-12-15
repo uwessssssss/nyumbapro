@@ -126,7 +126,7 @@ export default function TenantsPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
 
       <header className="st-head">
         <div>
@@ -229,7 +229,7 @@ export default function TenantsPage() {
         <p className="tn-foot">Sorted by who owes most. {owingOnPage} on this page — balances match each tenant's statement.</p>
       )}
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .tn-grid { grid-template-columns: 1.6fr .55fr .85fr .6fr 1fr .8fr; }
         .tn-tools { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:0 0 14px; }
         .tn-search { flex:1 1 280px; display:flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--line);
@@ -267,7 +267,7 @@ export default function TenantsPage() {
           .tn-chip { white-space:nowrap; }
           .tn-search input { font-size:16px; }
         }
-      `}</style>
+      ` }} />
     </div>
   );
 }

@@ -187,7 +187,7 @@ export default function UnitsPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <header className="st-head">
         <div>
           <p className="st-eyebrow">Operations</p>
@@ -331,7 +331,7 @@ export default function UnitsPage() {
       </div>
 
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`.st-un-grid { grid-template-columns: 1fr 1fr 1.5fr 1.4fr 1fr; }`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `.st-un-grid { grid-template-columns: 1fr 1fr 1.5fr 1.4fr 1fr; }` }} />
     </div>
   );
 }

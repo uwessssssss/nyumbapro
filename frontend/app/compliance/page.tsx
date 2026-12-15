@@ -42,7 +42,7 @@ export default function CompliancePage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <header className="st-head">
         <div>
           <p className="st-eyebrow">Compliance</p>
@@ -131,14 +131,14 @@ export default function CompliancePage() {
       )}
 
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .st-rtabs { display:flex; gap:2px; border-bottom:1px solid var(--line); margin-bottom:16px; }
         .st-rtab { background:none; border:none; padding:10px 15px; font-size:13.5px; font-family:'Inter',sans-serif; color:var(--ink2); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
         .st-rtab.is-on { color:var(--teal); font-weight:600; border-bottom-color:var(--teal); }
         .st-bl-grid { grid-template-columns: 1.2fr 1fr 2fr .8fr; }
         .st-irow { display:flex; align-items:center; gap:10px; padding:10px 4px; border-bottom:1px solid var(--paper); opacity:0; animation:stin .4s ease forwards; }
         @media (max-width:820px){ .st-col-grid{grid-template-columns:1fr !important} }
-      `}</style>
+      ` }} />
     </div>
   );
 }

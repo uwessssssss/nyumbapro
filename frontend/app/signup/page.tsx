@@ -61,7 +61,7 @@ export default function SignupPage() {
         <p className="su-foot">Already have an account? <Link href="/login">Log in</Link></p>
       </div>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .su { min-height:100vh; display:grid; place-items:center; background:#F4F1EA; font-family:'Inter',system-ui,sans-serif; padding:24px; }
         
 /* ── premium layer ── */
@@ -89,7 +89,7 @@ export default function SignupPage() {
         .su-btn:disabled { opacity:.6; }
         .su-err { margin-top:12px; background:#FDECEA; color:#B3261E; border-radius:9px; padding:10px 12px; font-size:12.5px; }
         .su-foot { text-align:center; font-size:12.5px; color:#5B665F; margin:16px 0 0; } .su-foot a { color:#0E7C66; font-weight:600; }
-      `}</style>
+      ` }} />
     </div>
   );
 }

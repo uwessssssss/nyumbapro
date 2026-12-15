@@ -70,5 +70,13 @@ print(f"  ✓ all {len(ents)} tenant-owned entities filtered")
 PY
 
 echo ""
+echo "── <style>{…}</style> hydration gate"
+# React SSR HTML-escapes quotes inside <style> text; the browser doesn't → hydration
+# mismatch → the whole page is thrown away and client-rendered. Use
+# <style dangerouslySetInnerHTML={{ __html: css }} /> (or <style jsx>).
+if grep -rn "<style>{" "$ROOT/frontend/app" "$ROOT/frontend/components" --include=*.tsx; then
+  echo "  ✗ plain <style>{...}</style> found (see above)"; FAIL=1
+else echo "  ✓ none"; fi
+
 if [ "$FAIL" -ne 0 ]; then echo "✗ CHECKS FAILED"; else echo "✓ ALL CHECKS PASSED"; fi
 exit "$FAIL"

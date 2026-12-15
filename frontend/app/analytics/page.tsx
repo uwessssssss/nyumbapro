@@ -33,11 +33,11 @@ export default function AnalyticsPage() {
     try { setScores((await api.tenantScoring(search)).rows); } catch (e) { setErr((e as Error).message); }
   }
 
-  if (err) return <div className="st"><style>{staffStyles}</style><div className="st-err">Couldn’t load analytics: {err}</div></div>;
+  if (err) return <div className="st"><style dangerouslySetInnerHTML={{ __html: staffStyles }} /><div className="st-err">Couldn’t load analytics: {err}</div></div>;
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
 
       <header className="st-head">
         <div>
@@ -124,7 +124,7 @@ export default function AnalyticsPage() {
         </>
       )}
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .an-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; }
         .an-key { display:flex; gap:16px; padding:2px 6px 6px; font-size:11.5px; color:var(--ink2); flex-wrap:wrap; }
         .an-key i { display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:6px; }
@@ -144,7 +144,7 @@ export default function AnalyticsPage() {
         .an-pt { fill:#fff; stroke:#0284C7; stroke-width:2; }
         .an-pctlbl { fill:var(--ink); font-size:10px; text-anchor:middle; font-weight:600; }
         @media (max-width:860px){ .an-grid{grid-template-columns:1fr} .st-thead{display:none} }
-      `}</style>
+      ` }} />
     </div>
   );
 }

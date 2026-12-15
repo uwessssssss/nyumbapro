@@ -146,7 +146,7 @@ export default function LedgerPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <header className="st-head">
         <div>
           <p className="st-eyebrow">Books</p>
@@ -429,14 +429,14 @@ export default function LedgerPage() {
             These read the same double-entry journal the trial balance is built from, so what you import matches what NyumbaPro shows. QuickBooks maps each account by its type; the CSV keeps your account codes so you can map them to an existing chart.
           </p>
 
-          <style>{`
+          <style dangerouslySetInnerHTML={{ __html: `
             .st-exp-card { display:flex; flex-direction:column; gap:7px; padding:16px; border:1px solid var(--line); border-radius:14px;
               background:linear-gradient(180deg, #fff, #FAFCFB); text-decoration:none; transition:border-color .16s, box-shadow .16s, transform .16s; }
             .st-exp-card:hover { border-color:var(--teal2); box-shadow:0 6px 20px rgba(11,92,85,.1); transform:translateY(-2px); }
             .st-exp-card b { font-size:14px; color:var(--ink); }
             .st-exp-card span { font-size:12px; color:var(--ink2); line-height:1.5; }
             .st-exp-go { color:var(--teal) !important; font-weight:600; font-size:12.5px !important; margin-top:2px; }
-          `}</style>
+          ` }} />
         </div>
       )}
 

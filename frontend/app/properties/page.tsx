@@ -99,7 +99,7 @@ export default function PropertiesPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
 
       <header className="st-head">
         <div>
@@ -210,7 +210,7 @@ export default function PropertiesPage() {
       )}
 
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .st-prop-grid { grid-template-columns: 1.5fr .4fr 1.2fr 1.1fr .9fr auto; }
         .st-mgrsel { padding:7px 9px; font-size:12.5px; max-width:170px; }
         .st-occwrap { display:flex; align-items:center; gap:10px; }
@@ -218,7 +218,7 @@ export default function PropertiesPage() {
         .st-occbar div { height:100%; background:linear-gradient(90deg,#14B8A6,#0F766E); border-radius:99px; transition:width .8s cubic-bezier(.2,.7,.2,1); }
         .st-occbar div.is-mid { background:linear-gradient(90deg,#FBBF24,#D97706); }
         .st-occbar div.is-lo { background:linear-gradient(90deg,#FB7185,#E11D48); }
-      `}</style>
+      ` }} />
     </div>
   );
 }

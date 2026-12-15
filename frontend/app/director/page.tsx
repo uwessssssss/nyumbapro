@@ -209,7 +209,7 @@ export default function DirectorPage() {
 
       {toast && <div className="dx-toast">{toast}</div>}
 
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap');
+      <style dangerouslySetInnerHTML={{ __html: `@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap');
         /* money is the subject here too — lining figures so columns align */
 .dx, .dx * { font-variant-numeric:tabular-nums; }
 .dx { min-height:100vh; background:#F6F3EB; font-family:'Inter',system-ui,sans-serif; color:#1B2420; padding:34px clamp(18px,4vw,58px) 70px; }
@@ -315,7 +315,7 @@ export default function DirectorPage() {
             animation:none !important; transition:none !important; }
           .dx-card, .dx-row { opacity:1; transform:none; }
         }
-      `}</style>
+      ` }} />
     </div>
   );
 }

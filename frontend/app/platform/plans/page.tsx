@@ -34,7 +34,7 @@ export default function PlatformPlansPage() {
 
   return (
     <div className="pf">
-      <style>{platformStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: platformStyles }} />
       <header className="pf-head">
         <div>
           <p className="pf-eyebrow">Business</p>

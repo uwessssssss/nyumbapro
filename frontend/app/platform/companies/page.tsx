@@ -161,7 +161,7 @@ export default function PlatformCompaniesPage() {
 
       {toast && <div className="pf-toast">{toast}</div>}
 
-      <style>{platformStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: platformStyles }} />
     </div>
   );
 }

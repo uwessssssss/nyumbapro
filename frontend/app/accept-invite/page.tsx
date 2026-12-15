@@ -38,7 +38,7 @@ function AcceptInner() {
           <button className="ai-btn" type="submit" disabled={busy || !token}>{busy ? "Joining…" : "Activate my account"}</button>
         </form>
       </div>
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .ai { min-height:100vh; display:grid; place-items:center; background:#F4F1EA; font-family:'Inter',system-ui,sans-serif; padding:24px; }
         
 /* ── premium layer ── */
@@ -57,7 +57,7 @@ function AcceptInner() {
         .ai-btn { width:100%; margin-top:18px; padding:13px; background:#0E7C66; color:#fff; border:none; border-radius:11px; font-size:14.5px; font-weight:700; cursor:pointer; font-family:inherit; }
         .ai-btn:disabled { opacity:.6; }
         .ai-err { margin-top:12px; background:#FDECEA; color:#B3261E; border-radius:9px; padding:10px 12px; font-size:12.5px; }
-      `}</style>
+      ` }} />
     </div>
   );
 }

@@ -45,7 +45,7 @@ export default function RowMenu({ actions, label = "More actions" }: { actions: 
           ))}
         </div>
       )}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .rm { position:relative; display:inline-flex; }
         /* Rows animate in, which gives each its own stacking context — so an open
            menu sat UNDER the next rows and their buttons showed through it. Lift
@@ -67,7 +67,7 @@ export default function RowMenu({ actions, label = "More actions" }: { actions: 
         .rm-item.is-danger:hover { background:#FFF1F2; color:#BE123C; }
         @keyframes rmIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
         @media (max-width:820px) { .rm-pop { right:auto; left:0; } }
-      `}</style>
+      ` }} />
     </div>
   );
 }

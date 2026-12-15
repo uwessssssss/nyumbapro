@@ -229,7 +229,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .dlg-veil { position:fixed; inset:0; z-index:200; display:grid; place-items:center; padding:20px;
           background:rgba(15,23,42,.42); backdrop-filter:blur(6px) saturate(1.1); -webkit-backdrop-filter:blur(6px) saturate(1.1);
           animation:dlgFade .18s ease-out; font-family:'Inter',system-ui,sans-serif; }
@@ -318,7 +318,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
           .dlg-btn { width:100%; padding:13px 18px; font-size:15px; }
         }
         @media (prefers-reduced-motion:reduce) { .dlg, .dlg-veil, .dlg.is-nudge { animation:none; } }
-      `}</style>
+      ` }} />
     </Ctx.Provider>
   );
 }

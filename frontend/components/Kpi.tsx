@@ -83,7 +83,7 @@ export function KpiRow({ children, cols = 4 }: { children: ReactNode; cols?: 3 |
   return (
     <div className={`kp-row kp-row--${cols}`}>
       {children}
-      <style>{kpiStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: kpiStyles }} />
     </div>
   );
 }

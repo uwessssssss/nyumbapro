@@ -50,7 +50,7 @@ export default function SettingsPage() {
     finally { setBusy(false); }
   }
 
-  if (err) return <div className="st"><style>{staffStyles}</style><div className="st-err">{err}</div></div>;
+  if (err) return <div className="st"><style dangerouslySetInnerHTML={{ __html: staffStyles }} /><div className="st-err">{err}</div></div>;
   async function sendInvite() {
     if (!invForm.email || !invForm.fullName) return;
     try {
@@ -89,13 +89,13 @@ export default function SettingsPage() {
     catch (e) { flash((e as Error).message); }
   }
 
-  if (!f) return <div className="st"><style>{staffStyles}</style><p className="st-muted" style={{ padding: 20 }}>Loading settings…</p></div>;
+  if (!f) return <div className="st"><style dangerouslySetInnerHTML={{ __html: staffStyles }} /><p className="st-muted" style={{ padding: 20 }}>Loading settings…</p></div>;
 
   const set = (k: keyof typeof f, v: string | number | boolean) => setF({ ...f, [k]: v });
 
   return (
     <div className="st" style={{ maxWidth: 720 }}>
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
 
       <header className="st-head">
         <div>
@@ -335,7 +335,7 @@ export default function SettingsPage() {
       </div>
 
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`.st-msg { display:flex; gap:12px; align-items:flex-start; padding:10px 4px; border-bottom:1px solid var(--paper); }`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `.st-msg { display:flex; gap:12px; align-items:flex-start; padding:10px 4px; border-bottom:1px solid var(--paper); }` }} />
     </div>
   );
 }

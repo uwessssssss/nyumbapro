@@ -107,7 +107,7 @@ export default function ExpensesPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <header className="st-head">
         <div>
           <p className="st-eyebrow">Money out</p>
@@ -189,7 +189,7 @@ export default function ExpensesPage() {
       </div>
 
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .st-exp-grid { grid-template-columns: 24px 1.7fr 1.1fr .8fr .9fr .6fr 1fr; }
         .ex-tools { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
         .ex-search { flex:1 1 240px; width:auto; }
@@ -199,7 +199,7 @@ export default function ExpensesPage() {
         .ex-dot { display:inline-block; width:7px; height:7px; border-radius:99px; margin-right:6px; vertical-align:middle; }
         .ex-draft { background:linear-gradient(90deg, rgba(251,191,36,.07), transparent 55%); }
         .st-exp-grid input[type=checkbox] { width:16px; height:16px; accent-color:#0F766E; cursor:pointer; }
-      `}</style>
+      ` }} />
     </div>
   );
 }

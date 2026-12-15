@@ -74,8 +74,8 @@ export default function LoginPage() {
 
   return (
     <div className="st lg-wrap">
-      <style>{staffStyles}</style>
-      <style>{loginStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
+      <style dangerouslySetInnerHTML={{ __html: loginStyles }} />
 
       <div className="lg-card">
         {/* brand panel */}

@@ -87,7 +87,7 @@ export default function ReceivablesPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <header className="st-head">
         <div>
           <p className="st-eyebrow">Books</p>
@@ -239,7 +239,7 @@ export default function ReceivablesPage() {
         </>
       )}
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .rv-age { display:flex; height:30px; border-radius:11px; overflow:hidden; gap:2px; margin:-6px 0 18px; background:#EEF2F6; }
         .rv-age span { display:flex; align-items:center; justify-content:center; min-width:6px; transition:flex-grow .8s cubic-bezier(.2,.7,.2,1); }
         .rv-age em { font-style:normal; font-size:11px; font-weight:700; color:#fff; white-space:nowrap; text-shadow:0 1px 2px rgba(0,0,0,.18); }
@@ -247,7 +247,7 @@ export default function ReceivablesPage() {
           margin-bottom:12px; padding:11px 14px; border-radius:12px;
           background:linear-gradient(135deg,#F2F8F6,#EAF4F2); border:1px solid var(--teal2,#9FC7C1); }
         .st-chase-txt { font-size:12.5px; color:var(--ink2); }
-      `}</style>
+      ` }} />
     </div>
   );
 }

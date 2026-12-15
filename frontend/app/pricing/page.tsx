@@ -24,7 +24,7 @@ export default function PricingPage() {
 
   return (
     <div className="mk">
-      <style>{marketingStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: marketingStyles }} />
 
       <nav className="mk-nav">
         <Link href="/" className="mk-brand">NyumbaPro</Link>

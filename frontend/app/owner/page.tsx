@@ -37,8 +37,8 @@ export default function OwnerPortal() {
 
   const net = useCountUp(me?.netPayoutKes ?? 0, ready);
 
-  if (err) return <div className="ow"><style>{styles}</style><div className="ow-error">Couldn’t load your portfolio: {err}</div></div>;
-  if (!me) return <div className="ow"><style>{styles}</style><div className="ow-load">Preparing your statement…</div></div>;
+  if (err) return <div className="ow"><style dangerouslySetInnerHTML={{ __html: styles }} /><div className="ow-error">Couldn’t load your portfolio: {err}</div></div>;
+  if (!me) return <div className="ow"><style dangerouslySetInnerHTML={{ __html: styles }} /><div className="ow-load">Preparing your statement…</div></div>;
 
   const gross = me.grossCollectedKes || 1;
   const feePct = (me.managementFeeKes / gross) * 100;
@@ -48,7 +48,7 @@ export default function OwnerPortal() {
 
   return (
     <div className="ow">
-      <style>{styles}</style>
+      <style dangerouslySetInnerHTML={{ __html: styles }} />
 
       {/* ── SIGNATURE HERO — the landlord's statement ── */}
       <section className={`ow-hero ${ready ? "is-in" : ""}`}>

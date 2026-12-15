@@ -92,7 +92,7 @@ export default function Files({ entityKind, entityId, categories = ["Document"],
       ))}
       {msg && <p className="fl-msg">{msg}</p>}
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .fl-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
         .fl-head b { font-size:13.5px; }
         .fl-cat { width:auto; padding:6px 30px 6px 10px; font-size:12px; }
@@ -115,7 +115,7 @@ export default function Files({ entityKind, entityId, categories = ["Document"],
         .fl-main em { display:block; font-style:normal; font-size:11px; color:#7A857F; margin-top:2px; }
         .fl-none { font-size:12.5px; color:#8794A1; padding:12px 4px 4px; margin:0; }
         .fl-msg { font-size:12px; color:#0B5C55; background:#E3F0EE; border-radius:8px; padding:7px 10px; margin:10px 0 0; }
-      `}</style>
+      ` }} />
     </div>
   );
 }

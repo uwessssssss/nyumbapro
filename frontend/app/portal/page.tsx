@@ -37,15 +37,15 @@ export default function TenantPortal() {
   }
   useEffect(() => { load(); }, []);
 
-  if (err) return <div className="tp"><style>{styles}</style><div className="tp-error">Couldn’t load your home: {err}</div></div>;
-  if (!me) return <div className="tp"><style>{styles}</style><div className="tp-load">Opening your home…</div></div>;
+  if (err) return <div className="tp"><style dangerouslySetInnerHTML={{ __html: styles }} /><div className="tp-error">Couldn’t load your home: {err}</div></div>;
+  if (!me) return <div className="tp"><style dangerouslySetInnerHTML={{ __html: styles }} /><div className="tp-load">Opening your home…</div></div>;
 
   const paidUp = me.isPaidUp;
   const owed = Math.max(0, me.balanceKes);
 
   return (
     <div className="tp">
-      <style>{styles}</style>
+      <style dangerouslySetInnerHTML={{ __html: styles }} />
 
       {/* ── SIGNATURE HERO — "am I okay?" answered instantly ── */}
       <section className={`tp-hero ${paidUp ? "is-ok" : "is-owed"} ${ready ? "is-in" : ""}`}>

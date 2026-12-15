@@ -85,8 +85,8 @@ export default function OpsDashboard() {
     catch (e) { flash((e as Error).message); } finally { setBusyId(null); }
   }
 
-  if (err) return <div className="st"><style>{staffStyles}</style><div className="st-err">Couldn’t load operations: {err}. Is the backend running?</div></div>;
-  if (!ops) return <div className="st"><style>{staffStyles}</style><p className="st-muted" style={{ padding: 20 }}>Loading operations…</p></div>;
+  if (err) return <div className="st"><style dangerouslySetInnerHTML={{ __html: staffStyles }} /><div className="st-err">Couldn’t load operations: {err}. Is the backend running?</div></div>;
+  if (!ops) return <div className="st"><style dangerouslySetInnerHTML={{ __html: staffStyles }} /><p className="st-muted" style={{ padding: 20 }}>Loading operations…</p></div>;
 
   const k = ops.kpis;
   const soon = (iso: string | null) => iso !== null && new Date(iso).getTime() - Date.now() < 90 * 864e5;
@@ -115,7 +115,7 @@ export default function OpsDashboard() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
 
       <header className="st-head">
         <div>
@@ -268,7 +268,7 @@ export default function OpsDashboard() {
       </div>
 
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .st-firstrun { display:flex; justify-content:space-between; align-items:center; gap:18px; flex-wrap:wrap;
           margin-bottom:16px; padding:18px 20px; border-radius:16px;
           background:linear-gradient(135deg,#F0FDFA,#ECFEFF); border:1px solid #C3EAE3; }
@@ -310,7 +310,7 @@ export default function OpsDashboard() {
         .st-att-text { flex:1; }
         .st-att-go { color:var(--ink2); }
         @media (max-width:900px){ .st-ops-grid{grid-template-columns:1fr !important} }
-      `}</style>
+      ` }} />
     </div>
   );
 }

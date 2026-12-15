@@ -17,7 +17,7 @@ export default function HomePage() {
 
   return (
     <div className="mk">
-      <style>{marketingStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: marketingStyles }} />
 
       <nav className="mk-nav">
         <Link href="/" className="mk-brand">NyumbaPro</Link>
@@ -217,7 +217,7 @@ export default function HomePage() {
         </div>
       </footer>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .hm-hero { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); gap:clamp(28px,5vw,64px); align-items:center; }
         .hm-copy .mk-h1 { max-width:17ch; }
         .hm-shot { background:#fff; border:1px solid var(--line); border-radius:20px; padding:18px;
@@ -250,7 +250,7 @@ export default function HomePage() {
           .mk-hide-sm { display:none; }
         }
         @media (prefers-reduced-motion:reduce) { .hm-shot { animation:none; } }
-      `}</style>
+      ` }} />
     </div>
   );
 }

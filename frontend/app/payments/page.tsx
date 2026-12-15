@@ -84,7 +84,7 @@ export default function PaymentsPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
 
       <header className="st-head">
         <div>
@@ -166,7 +166,7 @@ export default function PaymentsPage() {
       </div>
 
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .st-pay-grid { grid-template-columns: .75fr 1.2fr 1.4fr .9fr .7fr .7fr; }
         .py-mix { display:flex; gap:2px; height:30px; border-radius:11px; overflow:hidden; margin:-6px 0 16px; background:#EEF2F6; }
         .py-seg { border:none; padding:0; min-width:6px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:filter .15s, opacity .15s; }
@@ -183,7 +183,7 @@ export default function PaymentsPage() {
         .py-rev > * { opacity:.55; } .py-rev > *:nth-child(5) { opacity:1; }
         .py-rev .st-num.st-strong { text-decoration:line-through; }
         @media (max-width:820px){ .py-search input { font-size:16px; } .py-sel { flex:1; } }
-      `}</style>
+      ` }} />
     </div>
   );
 }

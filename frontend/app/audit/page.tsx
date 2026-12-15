@@ -62,7 +62,7 @@ export default function AuditPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <header className="st-head">
         <div>
           <p className="st-eyebrow">Governance</p>
@@ -123,7 +123,7 @@ export default function AuditPage() {
         ))}
       </div>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .au-tools { display:flex; flex-direction:column; gap:10px; margin-bottom:14px; }
         .au-search { display:flex; align-items:center; gap:8px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:0 12px; color:var(--ink2); max-width:520px; }
         .au-search:focus-within { border-color:var(--teal2); box-shadow:0 0 0 3px rgba(13,148,136,.14); }
@@ -149,7 +149,7 @@ export default function AuditPage() {
         .au-ent { font-size:12px; color:var(--ink2); }
         .au-detail { margin:5px 0 0 32px; font-size:12.5px; color:#475569; line-height:1.5; background:#F8FAFC; border:1px solid #EEF2F6; border-radius:10px; padding:7px 10px; overflow-wrap:anywhere; }
         @media (max-width:640px){ .au-row { grid-template-columns:44px 12px 1fr; gap:9px; } .au-row::before { left:49px; } .au-detail { margin-left:0; } .au-search input { font-size:16px; } }
-      `}</style>
+      ` }} />
     </div>
   );
 }

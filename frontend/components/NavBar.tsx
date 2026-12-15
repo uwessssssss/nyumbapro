@@ -96,7 +96,7 @@ export default function NavBar() {
             <button className="sb-out" onClick={logout}>Sign out</button>
           </div>
         </aside>
-        <style>{`
+        <style dangerouslySetInnerHTML={{ __html: `
           body { padding-left: 234px; background: #F6F8FA; }
           ::selection { background: rgba(52,211,153,.3); }
           .sb { position: fixed; inset: 0 auto 0 0; width: 234px; color: #C3CDDB;
@@ -147,7 +147,7 @@ export default function NavBar() {
             .sb-user { padding: 8px 12px; } .sb-user-row { display: none; }
             .pf { padding: 16px 14px 56px !important; }
           }
-        `}</style>
+        ` }} />
       </>
     );
   }
@@ -289,7 +289,7 @@ export default function NavBar() {
         </div>
       </aside>
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         /* ── app shell: offset the page content and make it fit well ── */
         body { padding-left: 234px;
           background:
@@ -371,7 +371,7 @@ export default function NavBar() {
         }
         @keyframes sbIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { .sb.is-open .sb-nav { animation: none; } .sb-burger span { transition: none; } }
-      `}</style>
+      ` }} />
     </>
   );
 }
@@ -429,7 +429,7 @@ function Bell() {
           </div>
         </div>
       )}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .bl-btn { position:relative; width:34px; height:34px; border-radius:11px; display:grid; place-items:center; cursor:pointer;
           background:#1A2E28; border:1px solid #2C443C; color:#C8D4CE; transition:background .15s, border-color .15s, color .15s; }
         .bl-btn:hover, .bl-btn.is-on { background:#21392F; border-color:#3E5E52; color:#fff; }
@@ -459,7 +459,7 @@ function Bell() {
         .bl-empty { display:flex; flex-direction:column; align-items:center; gap:8px; padding:26px 16px; font-size:13px; color:#64748B; }
         .bl-empty span { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; font-weight:800; color:#fff; background:linear-gradient(135deg,#2DD4BF,#0F766E); }
         @media (max-width: 920px) { .bell-pop { left:12px; right:12px; top:60px; width:auto; } }
-      `}</style>
+      ` }} />
     </div>
   );
 }

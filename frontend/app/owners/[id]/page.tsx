@@ -28,11 +28,11 @@ export default function OwnerDetailPage() {
     api.ownerDetail(id).then(setD).catch((e) => setErr((e as Error).message)).finally(() => setLoading(false));
   }, [id]);
 
-  if (loading) return <div className="st"><style>{staffStyles}</style><div className="st-card"><Skeleton rows={8} cols="1.4fr 1fr 1fr 1fr" /></div></div>;
+  if (loading) return <div className="st"><style dangerouslySetInnerHTML={{ __html: staffStyles }} /><div className="st-card"><Skeleton rows={8} cols="1.4fr 1fr 1fr 1fr" /></div></div>;
 
   if (err || !d) return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <p className="st-sub"><Link href="/owners" style={{ color: "var(--teal)" }}>← Back to owners</Link></p>
       <div className="st-card"><EmptyState icon={<Icon name="user" size={20} />} title="Owner not found" hint={err ?? "It may have been removed, or you don't have access."} /></div>
     </div>
@@ -48,7 +48,7 @@ export default function OwnerDetailPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
 
       <nav className="st-crumbs">
         <Link href="/owners">Owners</Link>
@@ -142,7 +142,7 @@ export default function OwnerDetailPage() {
         </div>
       )}
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .st-crumbs { display:flex; align-items:center; gap:8px; font-size:12.5px; margin-bottom:14px; }
         .st-crumbs a { color:var(--teal); text-decoration:none; }
         .st-crumbs a:hover { text-decoration:underline; }
@@ -153,7 +153,7 @@ export default function OwnerDetailPage() {
         .st-dot { display:inline-block; width:7px; height:7px; border-radius:99px; margin-left:8px; vertical-align:middle; }
         .st-dot--ok { background:var(--teal); }
         .st-dot--warn { background:var(--amber); }
-      `}</style>
+      ` }} />
     </div>
   );
 }

@@ -105,7 +105,7 @@ export default function Search() {
         </div>, document.body
       )}
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .sb-search { display:flex; align-items:center; gap:8px; width:100%; margin:0 0 4px; padding:8px 10px;
           background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.09); border-radius:9px;
           color:#93A69D; font-family:inherit; font-size:12.5px; cursor:pointer; transition:border-color .15s, background .15s; }
@@ -157,7 +157,7 @@ export default function Search() {
           .sq-top kbd { display:none; }
           .sq-cancel { display:block; }
         }
-      `}</style>
+      ` }} />
     </>
   );
 }

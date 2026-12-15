@@ -25,7 +25,7 @@ export default function PlatformOverviewPage() {
 
   return (
     <div className="pf">
-      <style>{platformStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: platformStyles }} />
 
       <header className="pf-head">
         <div>

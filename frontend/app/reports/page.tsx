@@ -85,7 +85,7 @@ export default function ReportsPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
 
       <header className="st-head">
         <div>
@@ -224,7 +224,7 @@ export default function ReportsPage() {
       </div>
 
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .st-rtabs { display:flex; gap:2px; border-bottom:1px solid var(--line); margin-bottom:16px; }
         .st-rtab { background:none; border:none; padding:10px 15px; font-size:13.5px; font-family:'Inter',sans-serif; color:var(--ink2); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; transition:color .16s; }
         .st-rtab:hover { color:var(--ink); }
@@ -234,7 +234,7 @@ export default function ReportsPage() {
         .st-of { font-style:normal; font-size:10.5px; color:var(--ink2); }
         .st-esc { display:flex; align-items:center; gap:12px; padding:10px 6px; border-bottom:1px solid var(--paper); font-size:13px; opacity:0; animation:stin .4s ease forwards; }
         .st-totrow { display:flex; gap:22px; justify-content:flex-end; padding:14px 16px 8px; font-size:13px; font-weight:600; border-top:2px solid var(--line); margin-top:4px; font-family:'Space Grotesk',sans-serif; }
-      `}</style>
+      ` }} />
     </div>
   );
 }

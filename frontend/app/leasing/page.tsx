@@ -60,7 +60,7 @@ export default function LeasingPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
 
       <header className="st-head">
         <div>
@@ -208,12 +208,12 @@ export default function LeasingPage() {
       </div>
 
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .st-vac-grid { grid-template-columns: 1.6fr 1fr 1fr; }
         .st-lead-grid { grid-template-columns: 1.5fr 1fr .9fr 1.6fr; }
         .st-brow { display:flex; align-items:center; gap:10px; padding:10px 4px; border-bottom:1px solid var(--paper); opacity:0; animation:stin .4s ease forwards; }
         @media (max-width:900px){ .st-col-grid{grid-template-columns:1fr !important} }
-      `}</style>
+      ` }} />
     </div>
   );
 }

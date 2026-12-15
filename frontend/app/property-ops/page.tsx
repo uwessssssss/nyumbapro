@@ -42,7 +42,7 @@ export default function PropertyOpsPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <header className="st-head">
         <div>
           <p className="st-eyebrow">Property operations</p>
@@ -146,12 +146,12 @@ export default function PropertyOpsPage() {
         </div>
       )}
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .st-rtabs { display:flex; gap:2px; border-bottom:1px solid var(--line); margin-bottom:16px; }
         .st-rtab { background:none; border:none; padding:10px 15px; font-size:13.5px; font-family:'Inter',sans-serif; color:var(--ink2); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; }
         .st-rtab.is-on { color:var(--teal); font-weight:600; border-bottom-color:var(--teal); }
         .st-io-grid { grid-template-columns: 1fr 1.2fr 1.2fr .9fr 1fr; }
-      `}</style>
+      ` }} />
     </div>
   );
 }

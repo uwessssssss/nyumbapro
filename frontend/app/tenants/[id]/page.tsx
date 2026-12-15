@@ -170,7 +170,7 @@ export default function TenantDetail() {
 
   return (
     <div className="st" style={{ maxWidth: 980 }}>
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <nav className="td-crumbs">
         <Link href="/tenants">Tenants</Link><span aria-hidden="true">/</span><span>{name}</span>
       </nav>
@@ -373,7 +373,7 @@ export default function TenantDetail() {
 
       {toast && <div className="st-toast">{toast}</div>}
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .td-crumbs { display:flex; gap:8px; font-size:12.5px; margin-bottom:14px; color:#B6C0BB; }
         .td-crumbs a { color:var(--teal); text-decoration:none; } .td-crumbs a:hover { text-decoration:underline; }
         .td-crumbs span:last-child { color:var(--ink2); font-weight:500; }
@@ -425,7 +425,7 @@ export default function TenantDetail() {
           .td-owe { text-align:left; }
           .td-name { font-size:21px; }
         }
-      `}</style>
+      ` }} />
     </div>
   );
 }

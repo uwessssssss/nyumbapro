@@ -82,7 +82,7 @@ export default function OwnersPage() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <header className="st-head">
         <div>
           <p className="st-eyebrow">Directory</p>
@@ -152,7 +152,7 @@ export default function OwnersPage() {
       </div>
 
       {toast && <div className="st-toast">{toast}</div>}
-      <style>{`.ow-av { width:34px; height:34px; border-radius:11px; flex:none; display:grid; place-items:center; font-size:12px; font-weight:700; color:#fff; background:linear-gradient(135deg,#818CF8,#6366F1); box-shadow:0 5px 12px -6px #6366F1; }`}</style>
+      <style dangerouslySetInnerHTML={{ __html: `.ow-av { width:34px; height:34px; border-radius:11px; flex:none; display:grid; place-items:center; font-size:12px; font-weight:700; color:#fff; background:linear-gradient(135deg,#818CF8,#6366F1); box-shadow:0 5px 12px -6px #6366F1; }` }} />
     </div>
   );
 }

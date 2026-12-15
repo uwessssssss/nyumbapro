@@ -10,7 +10,7 @@ export default function Loading() {
   return (
     <div className="rt" role="status" aria-label="Loading page">
       <span className="rt-bar" />
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .rt { position:fixed; top:0; left:0; right:0; height:2px; z-index:9999; overflow:hidden;
           background:rgba(11,92,85,.08); }
         .rt-bar { display:block; height:100%; width:38%;
@@ -23,7 +23,7 @@ export default function Loading() {
         @media (prefers-reduced-motion:reduce) {
           .rt-bar { animation:none; width:100%; opacity:.5; }
         }
-      `}</style>
+      ` }} />
     </div>
   );
 }

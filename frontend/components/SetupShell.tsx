@@ -50,11 +50,11 @@ export default function SetupShell({ children }: { children: ReactNode }) {
       {show && (
         <div className="stp-wrap">
           <SetupStrip steps={steps} dismissed={dismissed} onDismiss={() => setDismissed(true)} />
-          <style>{`
+          <style dangerouslySetInnerHTML={{ __html: `
             /* Match the staff canvas so the strip lines up with the page below it. */
             .stp-wrap { max-width:1200px; margin:0 auto; padding:20px 30px 0; }
             @media (max-width:920px){ .stp-wrap { padding:14px 14px 0; } }
-          `}</style>
+          ` }} />
         </div>
       )}
       {children}

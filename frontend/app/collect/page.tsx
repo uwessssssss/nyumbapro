@@ -98,7 +98,7 @@ export default function CashDesk() {
 
   return (
     <div className="st">
-      <style>{staffStyles}</style>
+      <style dangerouslySetInnerHTML={{ __html: staffStyles }} />
       <header className="st-head">
         <div>
           <p className="st-eyebrow">Money in</p>
@@ -207,7 +207,7 @@ export default function CashDesk() {
 
       {toast && <div className="st-toast">{toast}</div>}
 
-      <style>{`
+      <style dangerouslySetInnerHTML={{ __html: `
         .cd-grid { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:18px; align-items:start; }
         .cd-form[aria-disabled="true"] { opacity:.7; }
         .cd-find { position:relative; }
@@ -263,7 +263,7 @@ export default function CashDesk() {
           .cd-row { grid-template-columns:1fr; }
           .cd-amt .st-in, .cd-code { font-size:16px; }
         }
-      `}</style>
+      ` }} />
     </div>
   );
 }
