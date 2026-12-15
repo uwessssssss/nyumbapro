@@ -250,13 +250,16 @@ app.Use(async (ctx, next) =>
     // Subscription gate: an expired trial or unpaid subscription makes the company
     // read-only for STAFF edits. Never blocks reads, sign-in, the subscription page
     // (so they can pay), tenant/owner portals, or M-Pesa callbacks (anonymous).
-    if (!app.Environment.IsDevelopment()
+    // SUBSCRIPTION_GATE=force turns the gate on in Development and for the demo
+    // company too — used by CI to prove the lock works. Never set it in production.
+    var gateForced = Environment.GetEnvironmentVariable("SUBSCRIPTION_GATE") == "force";
+    if ((gateForced || !app.Environment.IsDevelopment())
         && ctx.User.Identity?.IsAuthenticated == true
         && !HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method) && !HttpMethods.IsOptions(ctx.Request.Method)
         && !ctx.Request.Path.StartsWithSegments("/api/auth")
         && !ctx.Request.Path.StartsWithSegments("/api/subscription")
         && ctx.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value is "Admin" or "Manager" or "Accountant" or "Director"
-        && tenant.TenantId != Guid.Empty && tenant.TenantId != NyumbaPro.Api.Data.DemoSeed.DemoTenantId)
+        && tenant.TenantId != Guid.Empty && (gateForced || tenant.TenantId != NyumbaPro.Api.Data.DemoSeed.DemoTenantId))
     {
         var cache = ctx.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
         var tid = tenant.TenantId;
