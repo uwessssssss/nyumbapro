@@ -3,15 +3,16 @@ using Microsoft.EntityFrameworkCore;
 namespace NyumbaPro.Api.Data;
 
 /// <summary>
-/// Bridge until real EF migrations exist (see GO-LIVE.md §1).
+/// Used ONCE per database by DatabaseBootstrap, when adopting a database that was
+/// created by the old EnsureCreated() (before EF migrations, Dec 2026).
 ///
 /// EnsureCreated() builds the schema once, on an EMPTY database, and never touches it
 /// again. So a database created before a model change is missing the new columns and
 /// indexes, and the first query that needs them crashes. Every statement here is
 /// idempotent (IF NOT EXISTS) and safe to run on every start.
 ///
-/// When you switch to migrations: run `dotnet ef migrations add Initial`, replace
-/// EnsureCreated + SchemaUpgrade.Apply with db.Database.Migrate(), and delete this file.
+/// New schema changes do NOT go here — add a migration:
+///   dotnet ef migrations add &lt;Name&gt; -o Data/Migrations
 /// </summary>
 public static class SchemaUpgrade
 {

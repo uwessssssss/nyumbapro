@@ -194,8 +194,7 @@ using (var scope = app.Services.CreateScope())
     // .Migrate() once you add EF migrations for controlled schema changes.
     if (usingPostgres)
     {
-        db.Database.EnsureCreated();
-        SchemaUpgrade.Apply(db, app.Logger);   // brings databases created before Dec 2026 up to date
+        DatabaseBootstrap.Migrate(db, app.Logger);   // EF migrations (+ one-time adoption of pre-migration databases)
     }
     // Demo companies and their public password only where they belong: a laptop,
     // or a box someone deliberately marked as a demo. Never by default in production.

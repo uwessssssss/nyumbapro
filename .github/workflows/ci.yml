@@ -135,7 +135,40 @@ jobs:
           pkill -f NyumbaPro.Api || true
           exit $rc
 
-      - name: Generate EF migration (Initial)
+      - name: Adopt a pre-migration database (the upgrade path for existing installs)
+        id: adopt
+        if: steps.backend.outcome == 'success'
+        continue-on-error: true
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://localhost:8080
+          DATABASE_URL: Host=localhost;Port=5432;Database=legacy;Username=postgres;Password=postgres
+        run: |
+          exec > >(tee ci-out/adopt.log) 2>&1
+          PG="docker exec ${{ job.services.postgres.id }} psql -U postgres"
+          pkill -f NyumbaPro.Api || true; sleep 2
+          $PG -c 'CREATE DATABASE legacy;'
+          dotnet run --no-build -c Release --project backend/src/NyumbaPro.Api > ci-out/api-legacy-1.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:8080/api/signup/plans >/dev/null 2>&1 && break; sleep 2; done
+          pkill -f NyumbaPro.Api; sleep 3
+          # Make it look like a database built by the old EnsureCreated(), before Dec 2026:
+          $PG -d legacy -c 'DROP TABLE "__EFMigrationsHistory";' \
+                        -c 'ALTER TABLE "Subscriptions" DROP COLUMN "PaymentReference", DROP COLUMN "PaymentClaimedAt";' \
+                        -c 'DROP INDEX "IX_Invoices_UnitId_Period";'
+          dotnet run --no-build -c Release --project backend/src/NyumbaPro.Api > ci-out/api-legacy-2.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:8080/api/signup/plans >/dev/null 2>&1 && break; sleep 2; done
+          ok=1
+          grep -q "Adopting a pre-migration database" ci-out/api-legacy-2.log && echo "✓ adoption ran" || { echo "✗ adoption did not run"; ok=0; }
+          $PG -d legacy -tAc 'SELECT "MigrationId" FROM "__EFMigrationsHistory";' | grep -q Initial && echo "✓ baseline recorded" || { echo "✗ no baseline"; ok=0; }
+          $PG -d legacy -tAc "SELECT count(*) FROM information_schema.columns WHERE table_name='Subscriptions' AND column_name='PaymentReference';" | grep -q 1 && echo "✓ missing column restored" || { echo "✗ column missing"; ok=0; }
+          J=$(mktemp)
+          curl -s -c $J -H 'Content-Type: application/json' -d '{"email":"admin@acacia.co.ke","password":"Password123!"}' http://localhost:8080/api/auth/login >/dev/null
+          code=$(curl -s -o /dev/null -w "%{http_code}" -b $J http://localhost:8080/api/subscription)
+          [ "$code" = 200 ] && echo "✓ subscription readable after adoption" || { echo "✗ subscription HTTP $code"; ok=0; }
+          pkill -f NyumbaPro.Api || true
+          [ $ok = 1 ]
+
+      - name: EF migrations up to date
         id: migrations
         if: steps.backend.outcome == 'success'
         continue-on-error: true
@@ -165,6 +198,7 @@ jobs:
             echo "smoke=${{ steps.smoke.outcome }}"
             echo "screens=${{ steps.screens.outcome }}"
             echo "gate=${{ steps.gate.outcome }}"
+            echo "adopt=${{ steps.adopt.outcome }}"
             echo "migrations=${{ steps.migrations.outcome }}"
           } > ci-out/SUMMARY.txt
           cat ci-out/SUMMARY.txt
@@ -177,6 +211,6 @@ jobs:
       - name: Fail if anything failed
         if: always()
         run: |
-          for s in "${{ steps.gates.outcome }}" "${{ steps.backend.outcome }}" "${{ steps.frontend.outcome }}" "${{ steps.smoke.outcome }}" "${{ steps.gate.outcome }}" "${{ steps.migrations.outcome }}"; do
+          for s in "${{ steps.gates.outcome }}" "${{ steps.backend.outcome }}" "${{ steps.frontend.outcome }}" "${{ steps.smoke.outcome }}" "${{ steps.gate.outcome }}" "${{ steps.adopt.outcome }}" "${{ steps.migrations.outcome }}"; do
             [ "$s" = "failure" ] && exit 1
           done; exit 0

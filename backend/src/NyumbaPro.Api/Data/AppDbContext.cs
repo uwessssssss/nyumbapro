@@ -90,6 +90,18 @@ public class AppDbContext : DbContext
     public DbSet<Person> People => Set<Person>();                    // global — not company-scoped
     public DbSet<UserCompanyRole> UserCompanyRoles => Set<UserCompanyRole>();  // global bridge
 
+    /// <summary>
+    /// Postgres "timestamp with time zone" accepts only UTC DateTimes. Dates parsed from a
+    /// query string or a CSV arrive as Kind=Unspecified and crashed P&amp;L and bank import.
+    /// Every DateTime in the model is UTC: Unspecified is taken as UTC, Local converted.
+    /// Applies to writes AND to parameters compared against these columns.
+    /// </summary>
+    protected override void ConfigureConventions(ModelConfigurationBuilder b)
+    {
+        b.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        b.Properties<DateTime?>().HaveConversion<NullableUtcDateTimeConverter>();
+    }
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         // ---- Explicit relationship config (don't let EF guess) ----
@@ -313,4 +325,18 @@ public class AppDbContext : DbContext
                 e.Entity.TenantId = CurrentTenantId;
             }
     }
+}
+
+public sealed class UtcDateTimeConverter : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>
+{
+    public UtcDateTimeConverter() : base(v => ToUtc(v), v => DateTime.SpecifyKind(v, DateTimeKind.Utc)) { }
+    internal static DateTime ToUtc(DateTime v) =>
+        v.Kind == DateTimeKind.Utc ? v : v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : DateTime.SpecifyKind(v, DateTimeKind.Utc);
+}
+
+public sealed class NullableUtcDateTimeConverter : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime?, DateTime?>
+{
+    public NullableUtcDateTimeConverter() : base(
+        v => v.HasValue ? UtcDateTimeConverter.ToUtc(v.Value) : v,
+        v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v) { }
 }
