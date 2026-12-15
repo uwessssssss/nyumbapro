@@ -11,21 +11,23 @@ import { useEffect, useState } from "react";
  */
 type State = { status: string; locked: boolean; reason: string | null; daysLeft: number | null; pending: boolean; canPay: boolean };
 
-const HIDDEN_ON = ["/login", "/signup", "/accept-invite", "/home", "/pricing"];
+const HIDDEN_ON = ["/login", "/signup", "/accept-invite", "/home", "/pricing", "/owner"];
+const HIDDEN_PREFIX = ["/portal", "/broker", "/platform"]; // not staff: no subscription to show
 
 export default function SubscriptionBanner() {
   const pathname = usePathname();
   const [s, setS] = useState<State | null>(null);
 
+  const hidden = HIDDEN_ON.includes(pathname) || HIDDEN_PREFIX.some((p) => pathname.startsWith(p));
   useEffect(() => {
-    if (HIDDEN_ON.includes(pathname)) return;
+    if (hidden) return;
     fetch("/api/subscription/state", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then(setS)
       .catch(() => {});
-  }, [pathname]);
+  }, [pathname, hidden]);
 
-  if (!s || HIDDEN_ON.includes(pathname)) return null;
+  if (!s || hidden) return null;
 
   const soon = !s.locked && s.daysLeft !== null && s.daysLeft <= (s.status === "Trialing" ? 3 : 7);
   if (!s.locked && !soon) return null;

@@ -103,6 +103,12 @@ jobs:
           npx playwright install --with-deps chromium >/dev/null
           node screens.mjs http://localhost:3000 "$GITHUB_WORKSPACE/ci-out/screens" | tee "$GITHUB_WORKSPACE/ci-out/screens.log"
           pkill -f "next start" || true
+          # Dev-mode hydration probe (full React warnings, not minified codes)
+          (cd "$GITHUB_WORKSPACE/frontend" && BACKEND_URL=http://localhost:8080 npx next dev -p 3001 > "$GITHUB_WORKSPACE/ci-out/next-dev.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -fsS http://localhost:3001/login >/dev/null 2>&1 && break; sleep 2; done
+          cp "$GITHUB_WORKSPACE/tools/audit/hydration.mjs" /tmp/pw/
+          node hydration.mjs http://localhost:3001 > "$GITHUB_WORKSPACE/ci-out/hydration.log" 2>&1 || true
+          pkill -f "next dev" || true
 
       - name: Subscription lock — live
         id: gate
@@ -115,13 +121,18 @@ jobs:
           SUBSCRIPTION_GATE: force
           PGPASSWORD: postgres
         run: |
-          set -o pipefail
+          exec > >(tee ci-out/gate.log) 2>&1
+          set -x
           pkill -f NyumbaPro.Api || true; sleep 2
-          psql -h localhost -U postgres -d nyumbapro -c "UPDATE \"Subscriptions\" SET \"Status\"='Trialing', \"TrialEndsAt\"=now() - interval '1 day', \"PaymentReference\"=NULL WHERE \"SaasTenantId\"='11111111-1111-1111-1111-111111111111';"
+          # Diagnostics: duplicate ledger accounts + the table's indexes.
+          docker exec ${{ job.services.postgres.id }} psql -U postgres -d nyumbapro -c 'SELECT "TenantId","Code",count(*) FROM "LedgerAccounts" GROUP BY 1,2 HAVING count(*)>1;' -c '\d "LedgerAccounts"' || true
+          docker exec ${{ job.services.postgres.id }} psql -U postgres -d nyumbapro -c "UPDATE \"Subscriptions\" SET \"Status\"='Trialing', \"TrialEndsAt\"=now() - interval '1 day', \"PaymentReference\"=NULL WHERE \"SaasTenantId\"='11111111-1111-1111-1111-111111111111';"
           dotnet run --no-build -c Release --project backend/src/NyumbaPro.Api > ci-out/api-gate.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://localhost:8080/api/signup/plans >/dev/null 2>&1 && break; sleep 2; done
-          bash tools/audit/gate-test.sh http://localhost:8080 2>&1 | tee ci-out/gate.log
+          set +x
+          rc=0; bash tools/audit/gate-test.sh http://localhost:8080 || rc=$?
           pkill -f NyumbaPro.Api || true
+          exit $rc
 
       - name: Generate EF migration (Initial)
         id: migrations

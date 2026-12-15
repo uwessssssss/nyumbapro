@@ -18,9 +18,10 @@ export default function PropertiesPage() {
   const dlg = useDialog();
   const [dirData, setDirData] = useState<{ directors: { id: string; fullName: string }[]; properties: { id: string; name: string }[]; items: { id: string; director: string; property: string }[] } | null>(null);
   const [dirForm, setDirForm] = useState({ directorUserId: "", propertyId: "" });
-  useEffect(() => { api.directorAssignments().then(setDirData).catch(() => {}); }, [toast]);
   const [managers, setManagers] = useState<ManagerRow[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
+  // Director assignments are an Admin tool; managers used to get a 403 on every visit.
+  useEffect(() => { if (isAdmin) api.directorAssignments().then(setDirData).catch(() => {}); }, [toast, isAdmin]);
   // Directors are oversight-only: they see the portfolio but don't edit it.
   const [canWrite, setCanWrite] = useState(false);
 

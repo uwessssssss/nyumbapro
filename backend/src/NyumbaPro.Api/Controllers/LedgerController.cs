@@ -49,19 +49,41 @@ public class LedgerController : ControllerBase
         (Acc.GeneralExpense,      "General expenses",               AccountType.Expense),
     };
 
-    /// <summary>Creates any missing system accounts. Safe to call repeatedly.</summary>
+    // The ledger page fires 4 reports at once; each used to create the same missing
+    // accounts in parallel. One creator per process; a lost race (unique index on
+    // TenantId+Code from another server) just reloads.
+    private static readonly SemaphoreSlim ChartLock = new(1, 1);
+
+    /// <summary>Creates any missing system accounts. Safe to call repeatedly and concurrently.</summary>
     private async Task<Dictionary<string, LedgerAccount>> EnsureChartAsync()
     {
-        var have = await _db.LedgerAccounts.ToListAsync();
-        foreach (var (code, name, type) in Chart)
+        await ChartLock.WaitAsync();
+        try
         {
-            if (have.Any(a => a.Code == code)) continue;
-            var acc = new LedgerAccount { Code = code, Name = name, Type = type, IsSystem = true };
-            _db.LedgerAccounts.Add(acc);
-            have.Add(acc);
+            var have = await _db.LedgerAccounts.ToListAsync();
+            var added = false;
+            foreach (var (code, name, type) in Chart)
+            {
+                if (have.Any(a => a.Code == code)) continue;
+                var acc = new LedgerAccount { Code = code, Name = name, Type = type, IsSystem = true };
+                _db.LedgerAccounts.Add(acc);
+                have.Add(acc);
+                added = true;
+            }
+            if (added)
+            {
+                try { await _db.SaveChangesAsync(); }
+                catch (DbUpdateException)
+                {
+                    foreach (var e in _db.ChangeTracker.Entries<LedgerAccount>().Where(e => e.State == EntityState.Added).ToList())
+                        e.State = EntityState.Detached;
+                    have = await _db.LedgerAccounts.ToListAsync();
+                }
+            }
+            // Never crash the books over a duplicate: keep the oldest-created row per code.
+            return have.GroupBy(a => a.Code).ToDictionary(g => g.Key, g => g.First());
         }
-        await _db.SaveChangesAsync();
-        return have.ToDictionary(a => a.Code, a => a);
+        finally { ChartLock.Release(); }
     }
 
     private static string ExpenseAccountFor(string category) => category.ToLower() switch

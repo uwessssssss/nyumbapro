@@ -74,11 +74,13 @@ for (const vp of VIEWPORTS) {
       const page = await ctx.newPage();
       const problems = [];
       page.on("pageerror", (e) => problems.push(`JS crash: ${e.message.split("\n")[0]}`));
-      page.on("console", (m) => { if (m.type() === "error" && !/favicon|Download the React DevTools/.test(m.text())) problems.push(`console: ${m.text().slice(0, 160)}`); });
+      page.on("console", (m) => { if (m.type() === "error" && !/favicon|Download the React DevTools|Failed to load resource/.test(m.text())) problems.push(`console: ${m.text().slice(0, 160)}`); });
       page.on("response", (res) => {
         const u = res.url();
         if (u.includes("/api/") && res.status() >= 400 && !(R.role === "public" && res.status() === 401))
           problems.push(`API ${res.status()} ${res.request().method()} ${u.replace(BASE, "").slice(0, 90)}`);
+        else if (!u.includes("/api/") && res.status() >= 400)
+          problems.push(`file ${res.status()} ${u.replace(BASE, "").slice(0, 90)}`);
       });
       let status = 0;
       try {

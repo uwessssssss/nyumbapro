@@ -14,14 +14,6 @@ export default function SetupShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [role, setRole] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(false);
-  const steps = useSetupSteps();
-
-  useEffect(() => {
-    fetch("/api/auth/me")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((m) => setRole(m?.role ?? null))
-      .catch(() => setRole(null));
-  }, []);
 
   // Routes that own their own canvas — the strip would be an intruder.
   // Note the exact match on "/owner": the staff owners DIRECTORY lives at
@@ -38,6 +30,19 @@ export default function SetupShell({ children }: { children: ReactNode }) {
     pathname.startsWith("/platform") ||
     pathname.startsWith("/accept-invite");
 
+  // Re-check on navigation: the layout mounts once — usually on /login, before
+  // sign-in — so a one-time check left role null and the strip never appeared.
+  useEffect(() => {
+    if (hidden) return;
+    let alive = true;
+    fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((m) => { if (alive) setRole(m?.role ?? null); })
+      .catch(() => { if (alive) setRole(null); });
+    return () => { alive = false; };
+  }, [pathname, hidden]);
+
+  const steps = useSetupSteps(role === "Admin");
   const show = role === "Admin" && !hidden;
 
   return (

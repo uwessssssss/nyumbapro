@@ -19,10 +19,12 @@ export type SetupStep = {
  * that follows you around while it's unfinished. Kept in one place so the two
  * can never disagree about whether you're done.
  */
-export function useSetupSteps() {
+export function useSetupSteps(enabled = true) {
   const [steps, setSteps] = useState<SetupStep[] | null>(null);
 
   useEffect(() => {
+    // Admin-only data: fetching it for other roles just produced four 403s per page.
+    if (!enabled) return;
     let alive = true;
     (async () => {
       const [props, units, tenants, settings] = await Promise.all([
@@ -47,7 +49,7 @@ export function useSetupSteps() {
       ]);
     })();
     return () => { alive = false; };
-  }, []);
+  }, [enabled]);
 
   return steps;
 }
