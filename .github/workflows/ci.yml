@@ -155,10 +155,11 @@ jobs:
           PG="docker exec ${{ job.services.postgres.id }} psql -U postgres"
           pkill -f NyumbaPro.Api || true; sleep 2
           $PG -c 'CREATE DATABASE legacy;'
-          dotnet run --no-build -c Release --project backend/src/NyumbaPro.Api > ci-out/api-legacy-1.log 2>&1 &
-          for i in $(seq 1 60); do curl -fsS http://localhost:8080/api/signup/plans >/dev/null 2>&1 && break; sleep 2; done
-          pkill -f NyumbaPro.Api; sleep 3
-          # Make it look like a database built by the old EnsureCreated(), before Dec 2026:
+          # Build the legacy schema as it stood at the baseline (Initial only), then
+          # make it look like the old EnsureCreated() left it: no history table, and
+          # without the columns/indexes that SchemaUpgrade restores.
+          dotnet tool install --global dotnet-ef --version 8.0.6 >/dev/null 2>&1 || true
+          (cd backend/src/NyumbaPro.Api && dotnet ef database update 20261215090126_Initial)
           $PG -d legacy -c 'DROP TABLE "__EFMigrationsHistory";' \
                         -c 'ALTER TABLE "Subscriptions" DROP COLUMN "PaymentReference", DROP COLUMN "PaymentClaimedAt";' \
                         -c 'DROP INDEX "IX_Invoices_UnitId_Period";'
@@ -167,6 +168,8 @@ jobs:
           ok=1
           grep -q "Adopting a pre-migration database" ci-out/api-legacy-2.log && echo "✓ adoption ran" || { echo "✗ adoption did not run"; ok=0; }
           $PG -d legacy -tAc 'SELECT "MigrationId" FROM "__EFMigrationsHistory";' | grep -q Initial && echo "✓ baseline recorded" || { echo "✗ no baseline"; ok=0; }
+          $PG -d legacy -tAc 'SELECT "MigrationId" FROM "__EFMigrationsHistory";' | grep -q UnitLinksAndEscalationMarker && echo "✓ later migrations applied on top" || { echo "✗ later migrations missing"; ok=0; }
+          $PG -d legacy -tAc "SELECT count(*) FROM information_schema.columns WHERE table_name='Payments' AND column_name='UnitId';" | grep -q 1 && echo "✓ Payments.UnitId present" || { echo "✗ Payments.UnitId missing"; ok=0; }
           $PG -d legacy -tAc "SELECT count(*) FROM information_schema.columns WHERE table_name='Subscriptions' AND column_name='PaymentReference';" | grep -q 1 && echo "✓ missing column restored" || { echo "✗ column missing"; ok=0; }
           J=$(mktemp)
           curl -s -c $J -H 'Content-Type: application/json' -d '{"email":"admin@acacia.co.ke","password":"Password123!"}' http://localhost:8080/api/auth/login >/dev/null
