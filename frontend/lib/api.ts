@@ -222,7 +222,7 @@ async function send(method: string, path: string, body?: object) {
   });
   if (res.status === 401) { redirectToLogin(); throw new Error("Not signed in."); }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? data.reason ?? `${method} ${path} failed`);
+  if (!res.ok) throw Object.assign(new Error(data.error ?? data.reason ?? `${method} ${path} failed`), { code: data.code, options: data.options, status: res.status });
   return data;
 }
 
@@ -241,7 +241,7 @@ export const api = {
   arrears: () => get<{ rows: ArrearsRow[]; totalArrearsKes: number }>("/accounting/arrears"),
   etimsLog: () => get<{ items: EtimsLogRow[] }>("/accounting/etims-log"),
   matchPayment: (id: string) => send("POST", `/accounting/payments/${id}/match`),
-  recordPayment: (b: { tenantName: string; unitNumber: string; amountKes: number; channel: string; reference?: string; paidAt?: string }) =>
+  recordPayment: (b: { tenantName: string; unitNumber: string; amountKes: number; channel: string; reference?: string; paidAt?: string; tenantId?: string; unitId?: string }) =>
     send("POST", "/accounting/record-payment", b),
   paymentChannels: () => get<{ items: string[] }>("/accounting/payment-channels"),
   paymentClaims: (status: "Pending" | "All" = "Pending") => get<{
@@ -388,6 +388,7 @@ export const api = {
     units: { id: string; propertyName: string; unitNumber: string; bedrooms: number; rentKes: number; occupied: boolean; tenantName: string | null; tenantId: string | null }[];
     payouts: { period: string; grossKes: number; feeKes: number; netKes: number; status: string }[];
   }>(`/owners/${id}/detail`),
+  setUnitOwner: (unitId: string, ownerId: string | null) => send("PUT", `/units/${unitId}/owner`, { ownerId }),
   createOwner: (b: { fullName: string; phone?: string; email?: string; kraPin?: string; homeCurrency?: string }) => send("POST", "/owners", b),
   updateOwner: (id: string, b: { fullName: string; phone?: string; email?: string; kraPin?: string; homeCurrency?: string }) => send("PUT", `/owners/${id}`, b),
   deleteOwner: (id: string) => send("DELETE", `/owners/${id}`),

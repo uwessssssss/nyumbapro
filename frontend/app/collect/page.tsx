@@ -77,7 +77,7 @@ export default function CashDesk() {
     setBusy(true); setErr(null);
     try {
       const r = await api.recordPayment({
-        tenantName: picked.fullName, unitNumber: picked.unitNumber ?? "",
+        tenantName: picked.fullName, unitNumber: picked.unitNumber ?? "", tenantId: picked.id,
         amountKes: amt, channel, reference: ref.trim() || undefined, paidAt: when,
       }) as { message: string };
       flash(r.message);

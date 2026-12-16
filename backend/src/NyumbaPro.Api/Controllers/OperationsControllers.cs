@@ -269,11 +269,11 @@ public class PaymentsController : ControllerBase
         var scope = User.ScopedPropertyIds();
         if (scope is not null)
         {
-            // Payments key to units by number in this demo; map scope → unit numbers.
-            // Unattributed money ("—") stays with unscoped roles only.
-            var unitNos = await _db.Units.Where(u => scope.Contains(u.PropertyId))
-                .Select(u => u.UnitNumber).ToListAsync();
-            query = query.Where(p => unitNos.Contains(p.UnitNumber));
+            // By the exact unit — unit NUMBERS repeat across buildings, and matching
+            // them showed a manager payments from someone else's "B-204".
+            // Unattributed money (no unit) stays with unscoped roles only.
+            var unitIds = await _db.Units.Where(u => scope.Contains(u.PropertyId)).Select(u => u.Id).ToListAsync();
+            query = query.Where(p => p.UnitId != null && unitIds.Contains(p.UnitId.Value));
         }
         if (!string.IsNullOrWhiteSpace(q.Search)) query = query.Where(p => p.TenantName.Contains(q.Search));
         var total = await query.CountAsync();
@@ -288,19 +288,23 @@ public class PaymentsController : ControllerBase
     // /api/accounting/record-payment (Finance roles), which has all three.
 
     [HttpPost("{id:guid}/reverse")]
-    [Authorize(Roles = Rbac.Finance)]   // §3.7: reversals are Admin/Accountant only, never Manager
-    [Authorize(Roles = Rbac.Finance)]   // blueprint §7.2: reversal is Admin/Accountant only
+    [Authorize(Roles = Rbac.Finance)]   // §3.7 / §7.2: reversals are Admin/Accountant only, never Manager
     public async Task<ActionResult> ReversePayment(Guid id, Reverse dto)
     {
         if (string.IsNullOrWhiteSpace(dto.Reason)) return BadRequest(new { error = "Reason required to reverse." });
         var p = await _db.Payments.FirstOrDefaultAsync(x => x.Id == id);
         if (p is null) return NotFound(new { error = "Payment not found." });
         if (p.IsReversed) return Conflict(new { error = "Already reversed." });
+        // A closed month is closed for reversals too — un-receiving November cash after
+        // November's books are signed off changes figures already reported.
+        var k = p.PaidAt.AddHours(3);   // the Kenyan month the money landed in
+        if (await _db.AccountingPeriods.AnyAsync(x => x.Year == k.Year && x.Month == k.Month && x.Status == "Closed"))
+            return Conflict(new { error = $"{k:MMMM yyyy} is closed. Ask an Admin to reopen {k:MMMM} before reversing this payment." });
         p.IsReversed = true;
         p.ReversalReason = dto.Reason;
         Audit.Log(_db, new ClaimsActor(User.FindFirst("name")?.Value ?? "Unknown"), "Payment.Reverse", "Payment", id, $"KES {p.Amount:N0}: {dto.Reason}");
         await _db.SaveChangesAsync();
-        return Ok(new { message = "Payment reversed. Balance restored and credit note issued." });
+        return Ok(new { message = "Payment reversed. The tenant's balance is restored." });
     }
 }
 
@@ -339,12 +343,24 @@ public class UsersController : ControllerBase
     [HttpPost("invite")]
     public async Task<ActionResult> InviteUser(Invite dto)
     {
-        if (await _db.AppUsers.AnyAsync(u => u.Email == dto.Email.ToLower()))
+        if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.FullName))
+            return BadRequest(new { error = "Name and email are required." });
+        // Staff roles only — and an unknown role is a 400, not a 500.
+        if (!Enum.TryParse<AppRole>(dto.Role, true, out var role)
+            || !StaffRoles.IsInvitable(role))
+            return BadRequest(new { error = "Role must be Admin, Manager, Accountant or Director." });
+        var email = dto.Email.Trim().ToLower();
+        // Checked across ALL companies: a second login with the same email made one of
+        // the two unable to sign in (login can only pick one).
+        var existing = await _db.AppUsers.IgnoreQueryFilters().Where(u => u.Email == email).Select(u => u.TenantId).ToListAsync();
+        if (existing.Contains(_db.CurrentTenantId))
             return BadRequest(new { error = "A user with that email already exists." });
-        if (Enum.Parse<AppRole>(dto.Role, true) == AppRole.Accountant && await AccountantSlotTaken())
+        if (existing.Count > 0)
+            return Conflict(new { error = "That email already signs in to another company on NyumbaPro. Use a different email, or ask NyumbaPro support to link this person to both companies." });
+        if (role == AppRole.Accountant && await AccountantSlotTaken())
             return Conflict(new { error = "This company already has an Accountant — the blueprint allows exactly one." });
-        var u = new AppUser { FullName = dto.FullName.Trim(), Email = dto.Email.Trim().ToLower(),
-            Role = Enum.Parse<AppRole>(dto.Role, true), Status = AppUserStatus.Invited, PasswordHash = "" };
+        var u = new AppUser { FullName = dto.FullName.Trim(), Email = email,
+            Role = role, Status = AppUserStatus.Invited, PasswordHash = "" };
         _db.AppUsers.Add(u);
         await _db.SaveChangesAsync();
         // The invite is emailed for real now — the token no longer travels back
@@ -372,7 +388,12 @@ public class UsersController : ControllerBase
     {
         var u = await _db.AppUsers.FirstOrDefaultAsync(x => x.Id == id);
         if (u is null) return NotFound(new { error = "User not found." });
-        var newRole = Enum.Parse<AppRole>(dto.Role, true);
+        // Staff ↔ staff only. Enum.Parse accepted "SuperAdmin" — a company admin could
+        // promote anyone to platform owner — and threw a 500 on a typo.
+        if (!Enum.TryParse<AppRole>(dto.Role, true, out var newRole) || !StaffRoles.IsInvitable(newRole))
+            return BadRequest(new { error = "Role must be Admin, Manager, Accountant or Director." });
+        if (!StaffRoles.IsInvitable(u.Role))
+            return BadRequest(new { error = "Only staff roles can be changed here." });
         if (u.Role == AppRole.Admin && newRole != AppRole.Admin && await IsLastAdmin(id))
             return Conflict(new { error = "This is the last active admin. Promote someone else first." });
         if (newRole == AppRole.Accountant && u.Role != AppRole.Accountant && await AccountantSlotTaken(id))
@@ -465,14 +486,14 @@ public class DashboardController : ControllerBase
 
         var occupied = board.Count(b => b.occupied);
         var vacancyLoss = board.Where(b => !b.occupied).Sum(b => b.rentKes);
-        var scopedUnitNos = scope is null ? null
-            : board.Select(b => b.unitNumber).ToList();
+        var scopedUnitIds = await User.ScopedUnitIdsAsync(_db);
+        var scopedTenantIds = await User.ScopedTenantIdsAsync(_db);
         var payQ = _db.Payments.Where(p => !p.IsReversed);
-        if (scopedUnitNos is not null) payQ = payQ.Where(p => scopedUnitNos.Contains(p.UnitNumber));
+        if (scopedUnitIds is not null) payQ = payQ.Where(p => p.UnitId != null && scopedUnitIds.Contains(p.UnitId.Value));
         var collected = await payQ.Where(p => p.PaidAt >= monthStart).SumAsync(p => (decimal?)p.Amount) ?? 0;
-        var unmatched = scopedUnitNos is null
+        var unmatched = scopedUnitIds is null
             ? await _db.Payments.CountAsync(p => !p.IsMatched && !p.IsReversed)
-            : await _db.Payments.CountAsync(p => !p.IsMatched && !p.IsReversed && scopedUnitNos.Contains(p.UnitNumber));
+            : await _db.Payments.CountAsync(p => !p.IsMatched && !p.IsReversed && p.UnitId != null && scopedUnitIds.Contains(p.UnitId.Value));
 
         var attention = new List<object>();
         foreach (var b in board.Where(x => !x.occupied))
@@ -482,7 +503,7 @@ public class DashboardController : ControllerBase
         foreach (var b in board.Where(x => x.occupied && x.leaseEnds != null && x.leaseEnds <= now.AddDays(90)))
             attention.Add(new { kind = "lease", text = $"{b.tenantName}'s lease on {b.unitNumber} ends {b.leaseEnds:d MMM} — start renewal", href = "/tenants" });
         var openFixesQ = _db.MaintenanceRequests.Where(m => m.Status != "Done");
-        if (scopedUnitNos is not null) openFixesQ = openFixesQ.Where(m => scopedUnitNos.Contains(m.UnitNumber));
+        if (scopedUnitIds is not null) openFixesQ = openFixesQ.Where(m => m.UnitId != null && scopedUnitIds.Contains(m.UnitId.Value));
         var openFixes = await openFixesQ
             .OrderByDescending(m => m.CreatedAt).Take(5).ToListAsync();
         foreach (var m in openFixes)
@@ -492,12 +513,12 @@ public class DashboardController : ControllerBase
         // tenant has actively asked, and is waiting on staff. Surface them here so
         // they don't sit unseen on the Requests page.
         var renewQ = _db.LeaseRenewalRequests.Where(r => r.Status == "Pending");
-        if (scopedUnitNos is not null) renewQ = renewQ.Where(r => scopedUnitNos.Contains(r.UnitNumber));
+        if (scopedTenantIds is not null) renewQ = renewQ.Where(r => scopedTenantIds.Contains(r.TenantRecordId));
         foreach (var r in await renewQ.OrderByDescending(r => r.CreatedAt).Take(5).ToListAsync())
             attention.Add(new { kind = "renewal", text = $"{r.TenantName} ({r.UnitNumber}) asked to renew for {r.RequestedMonths} more months", href = "/tenant-requests" });
 
         var msgQ = _db.TenantMessages.Where(m => m.Status == "Open");
-        if (scopedUnitNos is not null) msgQ = msgQ.Where(m => scopedUnitNos.Contains(m.UnitNumber));
+        if (scopedTenantIds is not null) msgQ = msgQ.Where(m => scopedTenantIds.Contains(m.TenantRecordId));
         foreach (var m in await msgQ.OrderByDescending(m => m.CreatedAt).Take(5).ToListAsync())
             attention.Add(new { kind = "message", text = $"{m.TenantName} ({m.UnitNumber}): {m.Subject}", href = "/tenant-requests" });
 
@@ -1146,7 +1167,7 @@ public class AccountingController : ControllerBase
     }
 
     public record ManualPayment(string TenantName, string UnitNumber, decimal AmountKes, string Channel,
-        string? Reference, DateTime? PaidAt);
+        string? Reference, DateTime? PaidAt, Guid? UnitId = null, Guid? TenantId = null);
 
     /// <summary>
     /// Record a payment that arrived outside any API — cash at the desk, a Till
@@ -1168,8 +1189,9 @@ public class AccountingController : ControllerBase
     /// </summary>
     private async Task<string?> PaymentGuardAsync(DateTime paidAt, string? reference, Guid? ignoreClaimId = null)
     {
-        if (await _db.AccountingPeriods.AnyAsync(x => x.Year == paidAt.Year && x.Month == paidAt.Month && x.Status == "Closed"))
-            return $"{paidAt:MMMM yyyy} is closed. Date the payment in an open month, or ask an Admin to reopen {paidAt:MMMM}.";
+        var k = paidAt.AddHours(3);   // the Kenyan month (EAT), not the UTC one
+        if (await _db.AccountingPeriods.AnyAsync(x => x.Year == k.Year && x.Month == k.Month && x.Status == "Closed"))
+            return $"{k:MMMM yyyy} is closed. Date the payment in an open month, or ask an Admin to reopen {k:MMMM}.";
         var r = reference?.Trim() ?? "";
         if (r.Length > 0 && !string.Equals(r, "MANUAL", StringComparison.OrdinalIgnoreCase))
         {
@@ -1249,14 +1271,42 @@ public class AccountingController : ControllerBase
 
         Tenant? tenant = null;
         string? resolvedUnit = null;
+        Guid? resolvedUnitId = null;
 
-        // Unit number first — it's unique and it's what a tenant writes on the
-        // Till/Paybill reference, so it's the most reliable thing on the slip.
-        if (unitNo.Length > 0)
+        // The tenant the cashier picked on the cash desk: their own active lease (the one
+        // with this unit number if given). Tenant + unit number is never ambiguous.
+        if (dto.TenantId is Guid tid && dto.UnitId is null)
         {
-            var lease = await _db.Leases.Where(l => l.IsActive && l.Unit!.UnitNumber.ToUpper() == unitNo.ToUpper())
+            var mine = await _db.Leases.Where(l => l.IsActive && l.LeaseTenantId == tid)
+                .Include(l => l.Tenant).Include(l => l.Unit).ToListAsync();
+            var lease = mine.FirstOrDefault(l => string.Equals(l.Unit!.UnitNumber, unitNo, StringComparison.OrdinalIgnoreCase))
+                        ?? (mine.Count == 1 ? mine[0] : null);
+            if (lease is null) return NotFound(new { error = mine.Count == 0 ? "That tenant has no active lease." : "That tenant has several units — pick the unit." });
+            tenant = lease.Tenant; resolvedUnit = lease.Unit!.UnitNumber; resolvedUnitId = lease.UnitId;
+        }
+        // The exact unit, when the cashier picked one (after an ambiguity reply below).
+        else if (dto.UnitId is Guid uid)
+        {
+            var lease = await _db.Leases.Where(l => l.IsActive && l.UnitId == uid)
                 .Include(l => l.Tenant).Include(l => l.Unit).FirstOrDefaultAsync();
-            if (lease is not null) { tenant = lease.Tenant; resolvedUnit = lease.Unit!.UnitNumber; }
+            if (lease is null) return NotFound(new { error = "No active lease on that unit." });
+            tenant = lease.Tenant; resolvedUnit = lease.Unit!.UnitNumber; resolvedUnitId = uid;
+        }
+        // Unit number next — what a tenant writes on the slip. It is NOT unique across
+        // buildings: when it fits more than one active lease, ask instead of guessing.
+        else if (unitNo.Length > 0)
+        {
+            var leases = await _db.Leases.Where(l => l.IsActive && l.Unit!.UnitNumber.ToUpper() == unitNo.ToUpper())
+                .Include(l => l.Tenant).Include(l => l.Unit).ThenInclude(u => u!.Property).ToListAsync();
+            if (leases.Count > 1)
+                return Conflict(new
+                {
+                    error = $"Unit {unitNo} exists in {leases.Count} buildings — pick the right one.",
+                    code = "ambiguous_unit",
+                    options = leases.Select(l => new { unitId = l.UnitId, unitNumber = l.Unit!.UnitNumber,
+                        property = l.Unit.Property?.Name ?? "", tenant = l.Tenant?.FullName ?? "" }),
+                });
+            if (leases.Count == 1) { tenant = leases[0].Tenant; resolvedUnit = leases[0].Unit!.UnitNumber; resolvedUnitId = leases[0].UnitId; }
         }
 
         // Fall back to the name, but only when it identifies exactly one tenant —
@@ -1276,8 +1326,12 @@ public class AccountingController : ControllerBase
                 ? $"No active lease on unit {unitNo}. Check the unit number, or move the tenant in first."
                 : $"No tenant matching \"{name}\"." });
 
-        resolvedUnit ??= await _db.Leases.Where(l => l.LeaseTenantId == tenant.Id && l.IsActive)
-            .Select(l => l.Unit!.UnitNumber).FirstOrDefaultAsync();
+        if (resolvedUnit is null)
+        {
+            var only = await _db.Leases.Where(l => l.LeaseTenantId == tenant.Id && l.IsActive)
+                .Select(l => new { l.UnitId, l.Unit!.UnitNumber }).FirstOrDefaultAsync();
+            resolvedUnit = only?.UnitNumber; resolvedUnitId = only?.UnitId;
+        }
 
         // Cash counted at close of day belongs to the day it was received, not the
         // day it was keyed — monthly reports and period close both depend on this.
@@ -1296,7 +1350,7 @@ public class AccountingController : ControllerBase
         {
             TenantRecordId = tenant.Id,
             TenantName = tenant.FullName,
-            UnitNumber = resolvedUnit ?? "—",
+            UnitNumber = resolvedUnit ?? "—", UnitId = resolvedUnitId,
             Channel = channel,
             Amount = dto.AmountKes,
             Reference = string.IsNullOrWhiteSpace(dto.Reference) ? "MANUAL" : dto.Reference.Trim(),
@@ -1433,36 +1487,26 @@ public class OwnerPortalController : ControllerBase
             u.serviceChargeKes, u.occupied, u.tenantName,
         }).ToList();
 
-        var unitNumbers = units.Select(u => u.unitNumber).ToList();
+        var unitIds = units.Select(u => u.Id).ToList();
         var now = DateTime.UtcNow;
-        var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var monthStart = Eat.MonthStartUtc;
 
-        // Statement: payments received on this owner's units (matched by unit number
-        // in this demo model; a full build keys payments to leases directly).
+        // Statement: payments on this owner's EXACT units (unit numbers repeat across
+        // buildings — matching them listed other owners' tenants here).
         var statement = await _db.Payments
-            .Where(p => unitNumbers.Contains(p.UnitNumber))
+            .Where(p => p.UnitId != null && unitIds.Contains(p.UnitId.Value))
             .OrderByDescending(p => p.PaidAt).Take(24)
             .Select(p => new { p.Id, p.UnitNumber, p.TenantName, p.Channel, p.Amount, p.Reference, p.PaidAt, p.IsReversed })
             .ToListAsync();
 
-        var grossMonth = statement.Where(p => !p.IsReversed && p.PaidAt >= monthStart).Sum(p => p.Amount);
-
-        // Water is a PASS-THROUGH: the company collects it on the utility's behalf,
-        // so it must NOT inflate the owner's payout. Isolate water actually collected
-        // this month on this owner's units via the same allocator the ledger uses,
-        // then exclude it. (Payments don't carry a charge-type; allocation derives it.)
-        var ownerInvoices = await _db.Invoices.Include(i => i.Lines)
-            .Where(i => unitNumbers.Contains(i.UnitNumber)).ToListAsync();
-        var allPayments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
-        var ownerAlloc = BillingMath.Allocate(ownerInvoices, allPayments, await BillingMath.CreditsAsync(_db));
-        var waterCollectedMonth = ownerInvoices
-            .Where(i => i.IssuedAt >= monthStart)
-            .Sum(i => BillingMath.PassThroughPaid(ownerAlloc[i.Id]));
-
-        // Architecture §3 (TenantOfOwner): the company retains the Service Charge;
-        // the owner receives collections minus SC and minus the water pass-through.
-        var fee = units.Where(u => u.occupied).Sum(u => u.serviceChargeKes);
-        var ownerGross = grossMonth - waterCollectedMonth;   // collections that are actually the owner's
+        // Same helper as the staff owner page and the saved payout: cash received this
+        // month, split by what it paid. Water/VAT/custom charges are pass-through; the
+        // service charge collected is the company's fee (Architecture §3).
+        var c = await BillingMath.CollectedAsync(_db, unitIds, monthStart, now.AddMinutes(1));
+        var grossMonth = c.Gross;
+        var waterCollectedMonth = c.PassThrough;
+        var fee = c.ServiceCharge;
+        var ownerGross = c.OwnerShare;
         var netPayout = ownerGross - fee;
 
         var occupied = units.Count(u => u.occupied);
@@ -1500,11 +1544,11 @@ public class OwnerPortalController : ControllerBase
         var oid = RecordId;
         if (oid is null) return BadRequest(new { error = "This login isn't linked to an owner record." });
 
-        var unitNos = await _db.Units.Where(u => u.OwnerId == oid).Select(u => u.UnitNumber).ToListAsync();
-        if (unitNos.Count == 0) return Ok(new { open = Array.Empty<object>(), recent = Array.Empty<object>() });
+        var ownUnitIds = await _db.Units.Where(u => u.OwnerId == oid).Select(u => u.Id).ToListAsync();
+        if (ownUnitIds.Count == 0) return Ok(new { open = Array.Empty<object>(), recent = Array.Empty<object>() });
 
         var all = await _db.MaintenanceRequests
-            .Where(m => unitNos.Contains(m.UnitNumber))
+            .Where(m => m.UnitId != null && ownUnitIds.Contains(m.UnitId.Value))
             .OrderByDescending(m => m.CreatedAt).ToListAsync();
 
         // Costs come from the expense raised on closure (if any).
@@ -1550,9 +1594,8 @@ public class MaintenanceController : ControllerBase
         var scope = User.ScopedPropertyIds();
         if (scope is not null)
         {
-            var unitNos = await _db.Units.Where(u => scope.Contains(u.PropertyId))
-                .Select(u => u.UnitNumber).ToListAsync();
-            q = q.Where(m => unitNos.Contains(m.UnitNumber));
+            var unitIds = await _db.Units.Where(u => scope.Contains(u.PropertyId)).Select(u => u.Id).ToListAsync();
+            q = q.Where(m => m.UnitId != null && unitIds.Contains(m.UnitId.Value));
         }
         var items = await q
             .OrderBy(m => m.Status == "Done").ThenByDescending(m => m.CreatedAt).Take(50)

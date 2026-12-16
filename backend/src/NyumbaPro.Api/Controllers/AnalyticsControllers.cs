@@ -24,17 +24,17 @@ public class ScoringController : ControllerBase
     public ScoringController(AppDbContext db) => _db = db;
 
 
-    private async Task<(List<Invoice> invoices, List<string>? unitNos)> ScopedInvoices()
+    private async Task<(List<Invoice> invoices, List<Guid>? unitNos)> ScopedInvoices()
     {
         var scope = User.ScopedPropertyIds();
         var q = _db.Invoices.Include(i => i.Lines).AsQueryable();
-        List<string>? unitNos = null;
+        List<Guid>? unitIds = null;
         if (scope is not null)
         {
             q = q.Where(i => scope.Contains(i.PropertyId));
-            unitNos = await _db.Units.Where(u => scope.Contains(u.PropertyId)).Select(u => u.UnitNumber).ToListAsync();
+            unitIds = await _db.Units.Where(u => scope.Contains(u.PropertyId)).Select(u => u.Id).ToListAsync();
         }
-        return (await q.ToListAsync(), unitNos);
+        return (await q.ToListAsync(), unitIds);
     }
 
     [HttpGet]
@@ -104,17 +104,17 @@ public class AnalyticsController : ControllerBase
     private readonly AppDbContext _db;
     public AnalyticsController(AppDbContext db) => _db = db;
 
-    private async Task<(List<Invoice> invoices, List<string>? unitNos)> ScopedInvoices()
+    private async Task<(List<Invoice> invoices, List<Guid>? unitNos)> ScopedInvoices()
     {
         var scope = User.ScopedPropertyIds();
         var q = _db.Invoices.Include(i => i.Lines).AsQueryable();
-        List<string>? unitNos = null;
+        List<Guid>? unitIds = null;
         if (scope is not null)
         {
             q = q.Where(i => scope.Contains(i.PropertyId));
-            unitNos = await _db.Units.Where(u => scope.Contains(u.PropertyId)).Select(u => u.UnitNumber).ToListAsync();
+            unitIds = await _db.Units.Where(u => scope.Contains(u.PropertyId)).Select(u => u.Id).ToListAsync();
         }
-        return (await q.ToListAsync(), unitNos);
+        return (await q.ToListAsync(), unitIds);
     }
 
     /// <summary>12 months: billed split Rent/SC/Water + collected — feeds the stacked chart AND billed-vs-collected.</summary>
@@ -125,7 +125,7 @@ public class AnalyticsController : ControllerBase
         var start = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-11);
         var (invoices, unitNos) = await ScopedInvoices();
         var payQ = _db.Payments.Where(p => !p.IsReversed && p.PaidAt >= start);
-        if (unitNos is not null) payQ = payQ.Where(p => unitNos.Contains(p.UnitNumber));
+        if (unitNos is not null) payQ = payQ.Where(p => p.UnitId != null && unitNos.Contains(p.UnitId.Value));
         var payments = await payQ.ToListAsync();
 
         var months = Enumerable.Range(0, 12).Select(k =>
@@ -201,8 +201,8 @@ public class AnalyticsController : ControllerBase
         var payQ = _db.Payments.Where(p => !p.IsReversed);
         if (scope is not null)
         {
-            var unitNos = await _db.Units.Where(u => scope.Contains(u.PropertyId)).Select(u => u.UnitNumber).ToListAsync();
-            payQ = payQ.Where(p => unitNos.Contains(p.UnitNumber));
+            var unitNos = await _db.Units.Where(u => scope.Contains(u.PropertyId)).Select(u => u.Id).ToListAsync();
+            payQ = payQ.Where(p => p.UnitId != null && unitNos.Contains(p.UnitId.Value));
         }
         var rows = await payQ
             .GroupBy(p => p.Channel)

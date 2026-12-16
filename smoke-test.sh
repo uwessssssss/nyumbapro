@@ -501,6 +501,65 @@ else PASS=$((PASS+1)); echo "  ✓ no double-billed service charge on the tenant
 req admin POST /api/charge-types '{"name":"Smoke garbage","code":"SMKGARB","isRecurring":true,"defaultAmount":300,"isVatApplicable":true}'
 check "[MUTATES] recurring charge type created" 200 "" 201
 
+echo "═══ 6 · Repeated unit numbers across buildings (audit 16 Dec) ═══"
+jf() { python3 -c "import sys,json
+d=json.load(sys.stdin)
+for k in sys.argv[1].split('.'):
+    d = d[int(k)] if isinstance(d, list) else d.get(k) if isinstance(d, dict) else None
+print('' if d is None else d)" "$1" 2>/dev/null; }
+req admin GET /api/properties
+WEST=$(echo "$BODY" | python3 -c "import sys,json; print(next((p['id'] for p in json.load(sys.stdin)['items'] if 'Westlands' in p['name']), ''))" 2>/dev/null)
+req admin GET /api/owners; SUSAN=$(echo "$BODY" | jf items.0.id)
+TODAY=$(date -u +%Y-%m-%d); NEXTYR=$(date -u -d '+1 year' +%Y-%m-%d); PERIOD=$(TZ=Africa/Nairobi date +%Y-%m)
+req acct GET "/api/tax/owners/$SUSAN/summary?period=$PERIOD"; MRI_BEFORE=$(echo "$BODY" | jf grossRentKes)
+
+req admin POST /api/units "{\"propertyId\":\"$WEST\",\"unitNumber\":\"B-205\",\"bedrooms\":2,\"rentKes\":40000,\"serviceChargeKes\":0,\"depositKes\":40000}"
+check "[MUTATES] same unit number in ANOTHER building allowed" 200 ""
+CLASH=$(echo "$BODY" | jf id)
+req admin POST /api/units "{\"propertyId\":\"$WEST\",\"unitNumber\":\"b-205\",\"bedrooms\":2,\"rentKes\":1,\"serviceChargeKes\":0,\"depositKes\":0}"
+check "same unit number twice in ONE building refused" 409 "already exists"
+req admin POST /api/tenants '{"fullName":"Wanjiru Clash","phone":"254711000999"}'; CLASH_T=$(echo "$BODY" | jf id)
+req admin POST /api/leases "{\"tenantId\":\"$CLASH_T\",\"unitId\":\"$CLASH\",\"startDate\":\"$TODAY\",\"endDate\":\"$NEXTYR\",\"rentKes\":40000,\"depositKes\":40000,\"occupancyType\":\"TenantOfCompany\"}"
+check "[MUTATES] clash tenant moved in" 200 ""
+
+req acct POST /api/accounting/record-payment '{"tenantName":"","unitNumber":"B-205","amountKes":4321,"channel":"Cash","reference":"CLASH-AMBIG"}'
+check "cash desk: ambiguous unit number → asks, never guesses" 409 ambiguous_unit
+req acct POST /api/accounting/record-payment "{\"tenantName\":\"\",\"unitNumber\":\"B-205\",\"unitId\":\"$CLASH\",\"amountKes\":50000,\"channel\":\"Cash\",\"reference\":\"CLASH-PICKED\"}"
+check "[MUTATES] cash desk: picked exact unit → credited" 200 "Wanjiru"
+req acct POST /api/mpesa/c2b-simulate '{"amountKes":999,"billRefNumber":"B-205","phone":"254700111222","payerName":"Ambiguous Ref"}'
+check "Paybill: ambiguous account ref is parked, not auto-matched" 200 "unmatched"
+req acct POST /api/mpesa/c2b-simulate '{"amountKes":998,"billRefNumber":"NO-SUCH-REF","phone":"","payerName":"Blank Phone"}'
+check "Paybill: blank phone + unknown ref is parked (no wildcard match)" 200 "unmatched"
+
+req mgr1 GET "/api/payments?pageSize=200"
+if echo "$BODY" | grep -qiF "Wanjiru"; then FAIL=$((FAIL+1)); echo "  ✗ Kileleshwa manager sees a Westlands B-205 payment"
+else PASS=$((PASS+1)); echo "  ✓ Kileleshwa manager does NOT see the Westlands B-205 payment"; fi
+req acct GET "/api/tax/owners/$SUSAN/summary?period=$PERIOD"; MRI_AFTER=$(echo "$BODY" | jf grossRentKes)
+if [ -n "$MRI_BEFORE" ] && [ "$MRI_BEFORE" = "$MRI_AFTER" ]; then PASS=$((PASS+1)); echo "  ✓ Susan's MRI unchanged by another building's B-205 ($MRI_AFTER)"
+else FAIL=$((FAIL+1)); echo "  ✗ Susan's MRI moved: $MRI_BEFORE → $MRI_AFTER"; fi
+req acct GET "/api/tax/owners/$SUSAN/summary?period=garbage";      check "MRI: bad period is a 400, not a 500" 400 "2026-12"
+req admin PUT "/api/units/$CLASH/owner" "{\"ownerId\":\"$SUSAN\"}";  check "[MUTATES] unit can be linked to an owner" 200 "Susan"
+req admin PUT "/api/units/$CLASH/owner" '{"ownerId":null}';           check "[MUTATES] owner link can be cleared" 200 "the company"
+req mgr1 PUT "/api/units/$CLASH/owner" '{"ownerId":null}';            check "Kileleshwa manager can't touch a Westlands unit" 404 "" 403
+
+echo "═══ 7 · Invites, roles, escalation (audit 16 Dec) ═══"
+req admin POST /api/users/invite '{"fullName":"Bad Role","email":"badrole@acacia.co.ke","role":"Wizard"}'
+check "invite with unknown role is a 400, not a 500" 400 "Role must be"
+req admin POST /api/users/invite '{"fullName":"Sneaky","email":"sneaky@acacia.co.ke","role":"SuperAdmin"}'
+check "company admin CANNOT invite a platform SuperAdmin" 400 "Role must be"
+req admin POST /api/invites '{"fullName":"Sneaky","email":"sneaky2@acacia.co.ke","role":"SuperAdmin"}'
+check "…nor through the invitations endpoint" 400 "staff role"
+req admin POST /api/users/invite '{"fullName":"Root Clone","email":"root@nyumbapro.app","role":"Manager"}'
+check "email that signs in to ANOTHER company refused" 409 "another company"
+req admin GET /api/users; KEVIN_U=$(echo "$BODY" | python3 -c "import sys,json; d=json.load(sys.stdin); d=d if isinstance(d,list) else d.get('items',[]); print(next((u['id'] for u in d if u['email']=='accountant@acacia.co.ke'),''))" 2>/dev/null)
+if [ -n "$KEVIN_U" ]; then
+  req admin POST "/api/users/$KEVIN_U/role" '{"role":"SuperAdmin"}'; check "company admin CANNOT promote anyone to SuperAdmin" 400 "Role must be"
+fi
+req admin POST /api/automation/escalate-debt "{}"
+if [ "$CODE" = 200 ] && echo "$BODY" | grep -qE '"message":"(No debts|[0-9]+ debt\(s\) on the ladder — 0 new SMS)'; then
+  PASS=$((PASS+1)); echo "  ✓ re-running the debt ladder sends no repeat SMS"
+else FAIL=$((FAIL+1)); echo "  ✗ debt ladder re-run: HTTP $CODE ${BODY:0:160}"; fi
+
 echo ""
 echo "═══════════════════════════════════"
 printf '  PASS %d · FAIL %d\n' "$PASS" "$FAIL"

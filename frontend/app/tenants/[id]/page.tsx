@@ -107,7 +107,7 @@ export default function TenantDetail() {
     });
     if (!res) return;
     await run(() => api.recordPayment({
-      tenantName: stmt.tenantName, unitNumber: stmt.unitNumber ?? "",
+      tenantName: stmt.tenantName, unitNumber: stmt.unitNumber ?? "", tenantId: id,
       amountKes: Number(res.amount), channel: res.channel,
       reference: res.reference || undefined, paidAt: res.paidAt || undefined,
     }));

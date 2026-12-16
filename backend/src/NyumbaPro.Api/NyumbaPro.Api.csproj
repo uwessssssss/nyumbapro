@@ -23,4 +23,8 @@
     <PackageReference Include="ClosedXML" Version="0.104.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- BillingMath and friends are internal; the test project exercises them directly. -->
+    <InternalsVisibleTo Include="NyumbaPro.Tests" />
+  </ItemGroup>
 </Project>

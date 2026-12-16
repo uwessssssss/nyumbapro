@@ -79,6 +79,85 @@ internal static class BillingMath
 
     internal static decimal Total(Invoice i) => i.Lines.Sum(l => l.Amount);
 
+    /// <summary>One slice of one payment: which invoice and charge type it settled.
+    /// InvoiceId null = unapplied (advance / overpayment), attributed to the payment's unit.</summary>
+    internal readonly record struct Slice(Guid PaymentId, Guid? InvoiceId, Guid? UnitId, string Type, decimal Amount);
+
+    /// <summary>
+    /// Same rules as <see cref="Allocate"/> (oldest invoice first, rent → service charge
+    /// → water → custom → penalty, credits reduce what an invoice can absorb), but
+    /// payment by payment in date order — so "rent RECEIVED in December" is exact.
+    /// Pass every invoice and payment of the tenants involved (their full history).
+    /// </summary>
+    internal static List<Slice> SplitPayments(List<Invoice> invoices, List<Payment> payments, IReadOnlyDictionary<Guid, decimal>? credits = null)
+    {
+        var slices = new List<Slice>();
+        foreach (var tenantPays in payments.Where(p => !p.IsReversed).GroupBy(p => p.TenantRecordId))
+        {
+            // Remaining collectible per invoice line-type, oldest invoice first.
+            var buckets = new List<(Invoice Inv, string Type, decimal Left)>();
+            foreach (var inv in invoices.Where(i => i.TenantRecordId == tenantPays.Key).OrderBy(i => i.Period).ThenBy(i => i.IssuedAt))
+            {
+                var room = Math.Max(0, Total(inv) - (credits?.GetValueOrDefault(inv.Id) ?? 0));
+                foreach (var type in inv.Lines.Select(l => l.ChargeType).Distinct().OrderBy(ChargeTypes.Rank).ThenBy(t => t))
+                {
+                    var due = Math.Min(inv.Lines.Where(l => l.ChargeType == type).Sum(l => l.Amount), room);
+                    if (due <= 0) continue;
+                    buckets.Add((inv, type, due)); room -= due;
+                }
+            }
+            var b = 0;
+            foreach (var pay in tenantPays.OrderBy(p => p.PaidAt).ThenBy(p => p.Id))
+            {
+                var left = pay.Amount;
+                while (left > 0 && b < buckets.Count)
+                {
+                    var (inv, type, avail) = buckets[b];
+                    var take = Math.Min(left, avail);
+                    slices.Add(new Slice(pay.Id, inv.Id, inv.UnitId, type, take));
+                    left -= take;
+                    if (take == avail) b++; else buckets[b] = (inv, type, avail - take);
+                }
+                if (left > 0) slices.Add(new Slice(pay.Id, null, pay.UnitId, "Unapplied", left));
+            }
+        }
+        return slices;
+    }
+
+    internal sealed record OwnerCollections(decimal Gross, decimal Rent, decimal ServiceCharge, decimal Penalty, decimal PassThrough, decimal Advance)
+    {
+        /// <summary>Owner's money: everything except pass-through (water, VAT, custom charges).</summary>
+        public decimal OwnerShare => Gross - PassThrough;
+        /// <summary>What KRA's MRI taxes: rent, including rent received in advance.</summary>
+        public decimal RentForTax => Rent + Advance;
+    }
+
+    /// <summary>
+    /// Cash RECEIVED in [from, to) that belongs to these units, split by what it paid.
+    /// Joins on unit ids — unit numbers repeat across buildings.
+    /// </summary>
+    internal static async Task<OwnerCollections> CollectedAsync(AppDbContext db, ICollection<Guid> unitIds, DateTime from, DateTime to)
+    {
+        if (unitIds.Count == 0) return new(0, 0, 0, 0, 0, 0);
+        var tids = await db.Payments.Where(p => p.UnitId != null && unitIds.Contains(p.UnitId.Value) && p.PaidAt >= from && p.PaidAt < to)
+            .Select(p => p.TenantRecordId).Distinct().ToListAsync();
+        tids.AddRange(await db.Invoices.Where(i => unitIds.Contains(i.UnitId)).Select(i => i.TenantRecordId).Distinct().ToListAsync());
+        tids = tids.Distinct().ToList();
+        var invoices = await db.Invoices.Include(i => i.Lines).Where(i => tids.Contains(i.TenantRecordId)).ToListAsync();
+        var payments = await db.Payments.Where(p => !p.IsReversed && tids.Contains(p.TenantRecordId)).ToListAsync();
+        var inWindow = payments.Where(p => p.PaidAt >= from && p.PaidAt < to).Select(p => p.Id).ToHashSet();
+        var mine = SplitPayments(invoices, payments, await CreditsAsync(db))
+            .Where(x => inWindow.Contains(x.PaymentId) && x.UnitId is Guid u && unitIds.Contains(u)).ToList();
+        decimal Sum(Func<Slice, bool> f) => mine.Where(f).Sum(x => x.Amount);
+        return new(
+            Gross: mine.Sum(x => x.Amount),
+            Rent: Sum(x => x.Type == ChargeTypes.Rent),
+            ServiceCharge: Sum(x => x.Type == ChargeTypes.ServiceCharge),
+            Penalty: Sum(x => x.Type == ChargeTypes.Penalty),
+            PassThrough: Sum(x => x.Type is not (ChargeTypes.Rent or ChargeTypes.ServiceCharge or ChargeTypes.Penalty or "Unapplied")),
+            Advance: Sum(x => x.Type == "Unapplied"));
+    }
+
     /// <summary>Cash collected on charges that are NOT the owner's: water, VAT and custom
     /// charges (garbage, security…). Excluded from owner payouts like water always was.</summary>
     internal static decimal PassThroughPaid(Alloc a) => a.PaidByType
@@ -186,14 +265,26 @@ public class AutomationController : ControllerBase
         var payments = await _db.Payments.ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
 
-        int applied = 0;
+        // Closed months are signed off: adding a line there also blocked ledger rebuilds.
+        var closed = (await _db.AccountingPeriods.Where(x => x.Status == "Closed").Select(x => new { x.Year, x.Month }).ToListAsync())
+            .Select(x => $"{x.Year:D4}-{x.Month:D2}").ToHashSet();
+
+        int applied = 0, skippedClosed = 0;
         foreach (var inv in invoices.Where(i => !i.PenaltyApplied && i.DueDate < now))
         {
             var balance = BillingMath.Owed(inv, alloc);
             if (balance <= 0) continue;
+            if (closed.Contains(inv.Period)) { skippedClosed++; continue; }
+            // A late-payment penalty is on overdue RENT and SERVICE CHARGE — not on water,
+            // VAT or pass-through charges collected for someone else.
+            var a = alloc[inv.Id];
+            var rentScDue = inv.Lines.Where(l => l.ChargeType is ChargeTypes.Rent or ChargeTypes.ServiceCharge).Sum(l => l.Amount)
+                            - a.PaidByType.GetValueOrDefault(ChargeTypes.Rent) - a.PaidByType.GetValueOrDefault(ChargeTypes.ServiceCharge);
+            var penaltyBase = Math.Min(balance, Math.Max(0, rentScDue));
+            if (penaltyBase <= 0) continue;
             var penalty = cfg?.PenaltyType == "Fixed"
-                ? Math.Min(cfg.PenaltyValue, balance)
-                : Math.Round(balance * ((cfg?.PenaltyValue ?? 5) / 100m), 2);
+                ? Math.Min(cfg.PenaltyValue, penaltyBase)
+                : Math.Round(penaltyBase * ((cfg?.PenaltyValue ?? 5) / 100m), 2);
             var label = cfg?.PenaltyType == "Fixed"
                 ? $"Late payment penalty (KES {cfg.PenaltyValue:N0} fixed)"
                 : $"Late payment penalty ({cfg?.PenaltyValue ?? 5}%)";
@@ -202,7 +293,8 @@ public class AutomationController : ControllerBase
             applied++;
         }
         await _db.SaveChangesAsync();
-        return Ok(new { message = applied > 0 ? $"Penalties applied to {applied} overdue invoice(s)." : "No overdue balances — nothing to penalise.", applied });
+        var note = skippedClosed > 0 ? $" {skippedClosed} invoice(s) in closed months were left alone." : "";
+        return Ok(new { message = (applied > 0 ? $"Penalties applied to {applied} overdue invoice(s)." : "No overdue rent — nothing to penalise.") + note, applied });
     }
 
     /// <summary>Blueprint §7.4 — the FIVE-level ladder. L1 (grace+1d) SMS reminder,
@@ -214,59 +306,74 @@ public class AutomationController : ControllerBase
     {
         var now = DateTime.UtcNow;
         var cfgE = await _db.CompanySettings.FirstOrDefaultAsync();
-        var l1After = (cfgE?.GracePeriodDays ?? 5) >= 7 ? (cfgE!.GracePeriodDays + 1) : 7;
+        // Level 1 starts the day after the company's grace period (it was hard-capped at 7).
+        var l1After = Math.Max(1, (cfgE?.GracePeriodDays ?? 5) + 1);
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
         var payments = await _db.Payments.ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var phones = await _db.Tenants.ToDictionaryAsync(t => t.Id, t => t.Phone);
+        // The legal hand-off goes to a Director (else an Admin) by EMAIL — it was sent
+        // as an SMS to an email address and failed every time.
         var director = await _db.AppUsers.Where(u => u.Role == AppRole.Director && u.Status == AppUserStatus.Active)
             .Select(u => u.Email).FirstOrDefaultAsync()
-            ?? await _db.AppUsers.Where(u => u.Role == AppRole.Admin).Select(u => u.Email).FirstAsync();
+            ?? await _db.AppUsers.Where(u => u.Role == AppRole.Admin && u.Status == AppUserStatus.Active).Select(u => u.Email).FirstOrDefaultAsync();
 
         // Snapshot semantics: each run replaces the open ladder (no duplicate rows).
         _db.DebtEscalations.RemoveRange(_db.DebtEscalations.Where(d => d.Status == "Open"));
 
+        static int LevelFor(int days) => days >= 90 ? 5 : days >= 60 ? 4 : days >= 30 ? 3 : days >= 14 ? 2 : 1;
         int reminders = 0, directorNotes = 0;
         var items = new List<object>();
-        foreach (var x in invoices
+        var overdue = invoices
             .Select(i => new { inv = i, balance = BillingMath.Owed(i, alloc), days = (int)(now - i.DueDate).TotalDays })
-            .Where(x => x.balance > 0 && x.days >= Math.Min(l1After, 7))
-            .OrderByDescending(x => x.days))
+            .Where(x => x.balance > 0 && x.days >= l1After)
+            .ToList();
+
+        // One message per TENANT (not per invoice), only when one of their invoices has
+        // reached a level not yet notified. Re-running the ladder is now harmless.
+        foreach (var t in overdue.GroupBy(x => x.inv.TenantRecordId))
         {
-            int level = x.days >= 90 ? 5 : x.days >= 60 ? 4 : x.days >= 30 ? 3 : x.days >= 14 ? 2 : 1;
-            string stage = level switch
+            var worst = t.OrderByDescending(x => x.days).First();
+            var level = LevelFor(worst.days);
+            var total = t.Sum(x => x.balance);
+            var isNew = t.Any(x => LevelFor(x.days) > x.inv.EscalationLevelNotified);
+            if (isNew)
             {
-                5 => "Eviction — needs approval", 4 => "Legal", 3 => "Demand letter",
-                2 => "Second reminder", _ => "Reminder",
-            };
-            string action = level switch
-            {
-                5 => "Awaiting Admin/Director approval to begin eviction",
-                4 => "Handed to legal — Director notified",
-                3 => "Demand letter ready to send",
-                _ => "SMS sent",
-            };
-            var phone = phones.GetValueOrDefault(x.inv.TenantRecordId, "");
-            if (level is 1 or 2)
-            {
-                await _msg.SmsAsync(phone,
-                    Msg.Escalation(x.inv.TenantName, x.inv.UnitNumber, x.balance, level),
-                    "Escalation", $"Escalation L{level}", "Tenant", x.inv.TenantRecordId);
-                reminders++;
+                var phone = phones.GetValueOrDefault(t.Key, "");
+                if (level is 1 or 2 && phone.Length > 0)
+                {
+                    await _msg.SmsAsync(phone, Msg.Escalation(worst.inv.TenantName, worst.inv.UnitNumber, total, level),
+                        "Escalation", $"Escalation L{level}", "Tenant", t.Key);
+                    reminders++;
+                }
+                if (level == 4 && !string.IsNullOrWhiteSpace(director))
+                {
+                    await _msg.EmailAsync(director,
+                        $"Legal hand-off: {worst.inv.TenantName} · {worst.inv.UnitNumber}",
+                        $"{worst.inv.TenantName} ({worst.inv.UnitNumber}) is {worst.days} days overdue with KES {total:N0} outstanding and has moved to the legal stage.",
+                        "Notice", "Tenant", t.Key);
+                    directorNotes++;
+                }
+                foreach (var x in t) x.inv.EscalationLevelNotified = Math.Max(x.inv.EscalationLevelNotified, LevelFor(x.days));
             }
-            if (level == 4)
+            foreach (var x in t.OrderByDescending(x => x.days))
             {
-                await _msg.SmsAsync(director,
-                    $"[Director] {x.inv.TenantName} · {x.inv.UnitNumber} is {x.days} days overdue (KES {x.balance:N0}) — moved to legal.",
-                    "Notice", "Escalation L4 · Director notice", "Tenant", x.inv.TenantRecordId);
-                directorNotes++;
+                var lv = LevelFor(x.days);
+                string stage = lv switch { 5 => "Eviction — needs approval", 4 => "Legal", 3 => "Demand letter", 2 => "Second reminder", _ => "Reminder" };
+                string action = lv switch
+                {
+                    5 => "Awaiting Admin/Director approval to begin eviction",
+                    4 => "Handed to legal — Director notified",
+                    3 => "Demand letter ready to send",
+                    _ => x.inv.EscalationLevelNotified >= lv ? "SMS sent" : "SMS pending",
+                };
+                items.Add(new { level = lv, stage, action, tenantName = x.inv.TenantName, tenantRecordId = x.inv.TenantRecordId, unitNumber = x.inv.UnitNumber, period = x.inv.Period, balanceKes = x.balance, daysOverdue = x.days });
+                _db.DebtEscalations.Add(new DebtEscalation { TenantRecordId = x.inv.TenantRecordId, PropertyId = x.inv.PropertyId, Level = lv, Stage = stage, BalanceKes = x.balance, DaysOverdue = x.days });
             }
-            items.Add(new { level, stage, action, tenantName = x.inv.TenantName, tenantRecordId = x.inv.TenantRecordId, unitNumber = x.inv.UnitNumber, period = x.inv.Period, balanceKes = x.balance, daysOverdue = x.days });
-            _db.DebtEscalations.Add(new DebtEscalation { TenantRecordId = x.inv.TenantRecordId, PropertyId = x.inv.PropertyId, Level = level, Stage = stage, BalanceKes = x.balance, DaysOverdue = x.days });
         }
         await _db.SaveChangesAsync();
         var msg = items.Count == 0 ? "No debts past the reminder threshold."
-            : $"{items.Count} debt(s) on the ladder — {reminders} SMS reminder(s) queued" + (directorNotes > 0 ? $", Director notified of {directorNotes} legal case(s)." : ".");
+            : $"{items.Count} debt(s) on the ladder — {reminders} new SMS reminder(s) queued" + (directorNotes > 0 ? $", Director emailed about {directorNotes} legal case(s)." : ".");
         return Ok(new { message = msg, items });
     }
 
@@ -281,36 +388,15 @@ public class AutomationController : ControllerBase
         var payments = await _db.Payments.Where(pm => !pm.IsReversed).OrderBy(pm => pm.PaidAt).ToListAsync();
 
         _db.PaymentAllocations.RemoveRange(_db.PaymentAllocations);
-        int rows = 0;
-        foreach (var group in invoices.GroupBy(i => i.TenantRecordId))
-        {
-            var queue = new Queue<(Guid Id, decimal Left)>(
-                payments.Where(pm => pm.TenantRecordId == group.Key).Select(pm => (pm.Id, pm.Amount)));
-            if (queue.Count == 0) continue;
-            var current = queue.Dequeue();
-            foreach (var inv in group.OrderBy(i => i.Period).ThenBy(i => i.IssuedAt))
-            {
-                var due = BillingMath.Total(inv);
-                while (due > 0)
-                {
-                    if (current.Left <= 0)
-                    {
-                        if (queue.Count == 0) { current = (Guid.Empty, 0); break; }
-                        current = queue.Dequeue();
-                        continue;
-                    }
-                    var take = Math.Min(due, current.Left);
-                    _db.PaymentAllocations.Add(new PaymentAllocation
-                    {
-                        PaymentId = current.Id, InvoiceId = inv.Id, Amount = take,
-                    });
-                    rows++;
-                    due -= take;
-                    current = (current.Id, current.Left - take);
-                }
-                if (current.Id == Guid.Empty && queue.Count == 0) break;
-            }
-        }
+        // The SAME split the statements, owner money and MRI use — credit notes and
+        // approved write-offs shrink what an invoice can absorb (they were ignored here).
+        var rowsToSave = BillingMath.SplitPayments(invoices, payments, await BillingMath.CreditsAsync(_db))
+            .Where(x => x.InvoiceId is not null)
+            .GroupBy(x => (x.PaymentId, Invoice: x.InvoiceId!.Value))
+            .Select(g => new PaymentAllocation { PaymentId = g.Key.PaymentId, InvoiceId = g.Key.Invoice, Amount = g.Sum(x => x.Amount) })
+            .ToList();
+        _db.PaymentAllocations.AddRange(rowsToSave);
+        var rows = rowsToSave.Count;
         await _db.SaveChangesAsync();
         return Ok(new { message = $"{rows} allocation row(s) persisted — the audit table now mirrors the live math.", rows });
     }
@@ -746,9 +832,15 @@ public class WaterReadingsController : ControllerBase
         foreach (var item in dto.Items)
         {
             // CSV rows carry unit numbers; the app's grid carries ids — accept either.
-            var unit = item.UnitId is Guid uid
-                ? await _db.Units.FirstOrDefaultAsync(u => u.Id == uid)
-                : await _db.Units.FirstOrDefaultAsync(u => u.UnitNumber == (item.UnitNumber ?? "").Trim());
+            Unit? unit;
+            if (item.UnitId is Guid uid) unit = await _db.Units.FirstOrDefaultAsync(u => u.Id == uid);
+            else
+            {
+                var num = (item.UnitNumber ?? "").Trim();
+                var hits = await _db.Units.Where(u => u.UnitNumber == num).Take(2).ToListAsync();
+                if (hits.Count > 1) { skipped.Add($"{num} (exists in more than one property — use the readings grid)"); continue; }
+                unit = hits.FirstOrDefault();
+            }
             if (unit is null) { skipped.Add($"unknown unit {item.UnitNumber ?? item.UnitId?.ToString() ?? ""}"); continue; }
             if (await _db.WaterReadings.AnyAsync(r => r.UnitId == unit.Id && r.Period == period))
                 { skipped.Add($"{unit.UnitNumber} (already recorded)"); continue; }

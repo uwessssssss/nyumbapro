@@ -198,7 +198,8 @@ public class UnitsController : ControllerBase
     public UnitsController(AppDbContext db) => _db = db;
 
     public record UnitDto(Guid Id, string UnitNumber, string PropertyName, Guid PropertyId, int Bedrooms, decimal RentKes, string Status);
-    public record UnitUpsert(Guid PropertyId, string UnitNumber, int Bedrooms, decimal RentKes, decimal ServiceChargeKes, decimal DepositKes);
+    public record UnitUpsert(Guid PropertyId, string UnitNumber, int Bedrooms, decimal RentKes, decimal ServiceChargeKes, decimal DepositKes, Guid? OwnerId = null);
+    public record UnitOwnerDto(Guid? OwnerId);
 
     [HttpGet]
     public async Task<PagedResult<UnitDto>> List([FromQuery] ListQuery q)
@@ -220,6 +221,13 @@ public class UnitsController : ControllerBase
     public async Task<ActionResult> Create(UnitUpsert dto)
     {
         if (string.IsNullOrWhiteSpace(dto.UnitNumber)) return BadRequest(new { error = "Unit number required." });
+        if (!await _db.Properties.AnyAsync(p => p.Id == dto.PropertyId)) return BadRequest(new { error = "Pick a property." });
+        if (!await User.CanSeeEntityAsync(_db, "property", dto.PropertyId)) return NotFound(new { error = "Not found." });
+        var num = dto.UnitNumber.Trim();
+        if (await _db.Units.AnyAsync(x => x.PropertyId == dto.PropertyId && x.UnitNumber.ToUpper() == num.ToUpper()))
+            return Conflict(new { error = $"Unit {num} already exists in this property." });
+        if (dto.OwnerId is Guid oid && !await _db.Owners.AnyAsync(o => o.Id == oid))
+            return BadRequest(new { error = "Owner not found." });
         // Subscription quota: the plan's unit limit is enforced here, where units are born.
         var sub = await _db.Subscriptions.FirstOrDefaultAsync(sb => sb.SaasTenantId == _db.CurrentTenantId);
         if (sub is not null)
@@ -229,7 +237,7 @@ public class UnitsController : ControllerBase
             if (plan?.UnitLimit is int limit && used >= limit)
                 return StatusCode(402, new { error = $"Your {plan.Name} plan allows {limit} units and you're at {used}. Upgrade in Settings → Subscription." });
         }
-        var u = new Unit { PropertyId = dto.PropertyId, UnitNumber = dto.UnitNumber.Trim(), Bedrooms = dto.Bedrooms,
+        var u = new Unit { PropertyId = dto.PropertyId, UnitNumber = num, Bedrooms = dto.Bedrooms, OwnerId = dto.OwnerId,
             RentAmount = dto.RentKes, ServiceCharge = dto.ServiceChargeKes, DepositAmount = dto.DepositKes };
         _db.Units.Add(u);
         await _db.SaveChangesAsync();
@@ -284,6 +292,10 @@ public class UnitsController : ControllerBase
         // rent (you can't unilaterally re-rent a signed tenancy) — the new figure
         // applies to future leases and rent reviews. Surface that so staff aren't
         // surprised when the tenant is still invoiced the old amount.
+        var newNum = dto.UnitNumber.Trim();
+        if (newNum.Length == 0) return BadRequest(new { error = "Unit number required." });
+        if (await _db.Units.AnyAsync(x => x.Id != id && x.PropertyId == u.PropertyId && x.UnitNumber.ToUpper() == newNum.ToUpper()))
+            return Conflict(new { error = $"Unit {newNum} already exists in this property." });
         var rentChanged = u.RentAmount != dto.RentKes;
         var activeLease = await _db.Leases.FirstOrDefaultAsync(l => l.UnitId == id && l.IsActive);
 
@@ -294,6 +306,31 @@ public class UnitsController : ControllerBase
         if (rentChanged && activeLease is not null)
             return Ok(new { message = $"Unit updated. Note: {u.UnitNumber} has an active lease at KES {activeLease.RentAmount:N0}/mo — that tenant is still billed the lease rent. Use a rent review on the lease to change what they pay." });
         return Ok(new { message = "Unit updated." });
+    }
+
+    /// <summary>
+    /// Who owns this unit (null = company-owned). This link drives the owner portal,
+    /// owner statements, payouts and MRI — before this endpoint only the demo seed
+    /// could set it, so every real company's owners showed nothing.
+    /// </summary>
+    [Authorize(Roles = Rbac.PropertyOps)]
+    [HttpPut("{id:guid}/owner")]
+    public async Task<ActionResult> SetOwner(Guid id, UnitOwnerDto dto)
+    {
+        if (!await User.CanSeeEntityAsync(_db, "unit", id)) return NotFound(new { error = "Not found." });
+        var u = await _db.Units.FirstOrDefaultAsync(x => x.Id == id);
+        if (u is null) return NotFound(new { error = "Unit not found." });
+        string who = "the company";
+        if (dto.OwnerId is Guid oid)
+        {
+            var o = await _db.Owners.FirstOrDefaultAsync(x => x.Id == oid);
+            if (o is null) return BadRequest(new { error = "Owner not found." });
+            who = o.FullName;
+        }
+        u.OwnerId = dto.OwnerId;
+        Audit.Log(_db, new ClaimsActor(User.FindFirst("name")?.Value ?? "Staff"), "Unit.SetOwner", "Unit", id, who);
+        await _db.SaveChangesAsync();
+        return Ok(new { message = $"{u.UnitNumber} now belongs to {who}." });
     }
 
     [Authorize(Roles = Rbac.Staff)]

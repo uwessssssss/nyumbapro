@@ -162,30 +162,18 @@ public class OwnerPayoutsController : ControllerBase
     {
         var owner = await _db.Owners.FirstOrDefaultAsync(o => o.Id == dto.OwnerId);
         if (owner is null) return NotFound(new { error = "Owner not found." });
-        var units = await _db.Units.Where(u => u.OwnerId == dto.OwnerId).ToListAsync();
-        var unitNos = units.Select(u => u.UnitNumber).ToList();
+        if (!TryPeriod(dto.Period, out var periodStart, out var periodEnd))
+            return BadRequest(new { error = "Period must look like 2026-12 or December 2026." });
+        var unitIds = await _db.Units.Where(u => u.OwnerId == dto.OwnerId).Select(u => u.Id).ToListAsync();
 
-        // Resolve the period ("2026-07" or "July 2026") to a month window so we
-        // sum only THAT period's collections — not all-time.
-        var (periodStart, periodEnd) = ResolvePeriod(dto.Period);
-
-        var gross = await _db.Payments
-            .Where(p => !p.IsReversed && unitNos.Contains(p.UnitNumber)
-                        && p.PaidAt >= periodStart && p.PaidAt < periodEnd)
-            .SumAsync(p => (decimal?)p.Amount) ?? 0;
-
-        // Water is a pass-through — exclude it, exactly as the owner portal does,
-        // so the SAVED payout matches what the owner sees on their dashboard.
-        var ownerInvoices = await _db.Invoices.Include(i => i.Lines)
-            .Where(i => unitNos.Contains(i.UnitNumber)).ToListAsync();
-        var allNonReversed = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
-        var alloc = BillingMath.Allocate(ownerInvoices, allNonReversed, await BillingMath.CreditsAsync(_db));
-        var water = ownerInvoices
-            .Where(i => i.IssuedAt >= periodStart && i.IssuedAt < periodEnd)
-            .Sum(i => BillingMath.PassThroughPaid(alloc[i.Id]));
-
-        var fee = units.Where(u => u.Leases.Any(l => l.IsActive)).Sum(u => u.ServiceCharge);
-        var ownerGross = gross - water;
+        // Cash RECEIVED in the period on this owner's exact units, split by what it paid.
+        // (Before: joined on unit NUMBER — another building's "B-204" counted too — the
+        // water deduction used invoices ISSUED in the period, and the fee read u.Leases
+        // without loading them, so it was always 0.)
+        var c = await BillingMath.CollectedAsync(_db, unitIds, periodStart, periodEnd);
+        var ownerGross = c.OwnerShare;          // everything but water / VAT / custom pass-through
+        var water = c.PassThrough;
+        var fee = c.ServiceCharge;              // service charge collected is the agent's to keep
         var net = Math.Max(0, ownerGross - fee);
         var payout = new OwnerPayout { OwnerId = dto.OwnerId, Period = dto.Period, GrossKes = ownerGross, FeeKes = fee, NetKes = net };
         _db.OwnerPayouts.Add(payout);
@@ -196,23 +184,15 @@ public class OwnerPayoutsController : ControllerBase
 
     public record ComputePayout(Guid OwnerId, string Period);
 
-    /// <summary>Parse a period label ("2026-07" or "July 2026") into a half-open
-    /// month window [start .. end] in UTC. Falls back to the current month if unparseable.</summary>
-    private static (DateTime start, DateTime end) ResolvePeriod(string period)
+    /// <summary>"2026-07" or "July 2026" → that Kenyan month as a UTC window. Unparseable =
+    /// refuse (it used to fall back to the current month and save a wrong payout).</summary>
+    private static bool TryPeriod(string? period, out DateTime start, out DateTime end)
     {
-        DateTime start;
-        if (DateTime.TryParse(period + "-01", System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var p1))
-            start = new DateTime(p1.Year, p1.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-        else if (DateTime.TryParse(period, System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var p2))
-            start = new DateTime(p2.Year, p2.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-        else
-        {
-            var now = DateTime.UtcNow;
-            start = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-        }
-        return (start, start.AddMonths(1));
+        if (TaxController.TryMonth(period, out start, out end)) return true;
+        if (DateTime.TryParseExact(period?.Trim(), new[] { "MMMM yyyy", "MMM yyyy" }, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var d))
+            return TaxController.TryMonth($"{d:yyyy-MM}", out start, out end);
+        return false;
     }
 
     [HttpPost("{id:guid}/approve")]

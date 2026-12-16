@@ -175,22 +175,36 @@ public class MpesaController : ControllerBase
             PayerName = string.IsNullOrWhiteSpace(payer) ? "M-Pesa customer" : payer,
         };
 
-        // Match 1 — account number is a unit with an active lease (§7.2 first rule).
-        var unit = await _db.Units.Include(u => u.Leases).ThenInclude(l => l.Tenant)
-            .FirstOrDefaultAsync(u => u.UnitNumber.ToUpper() == tx.BillRefNumber);
-        var lease = unit?.Leases.FirstOrDefault(l => l.IsActive);
+        // Match 1 — account number is a unit with an active lease. Unit numbers repeat
+        // across buildings ("B-204" in two blocks), so a reference that fits more than
+        // one active lease is NEVER guessed: it goes to the unmatched queue for a human.
+        Lease? lease = null; Unit? unit = null;
+        var byRef = string.IsNullOrEmpty(tx.BillRefNumber) ? new List<Lease>() : await _db.Leases
+            .Where(l => l.IsActive && l.Unit!.UnitNumber.ToUpper() == tx.BillRefNumber)
+            .Include(l => l.Tenant).Include(l => l.Unit).ThenInclude(u => u!.Property).ToListAsync();
+        string? ambiguity = null;
+        if (byRef.Count == 1) { lease = byRef[0]; unit = lease.Unit; tx.MatchNote = "Matched by account number"; }
+        else if (byRef.Count > 1)
+            ambiguity = $"Account '{tx.BillRefNumber}' fits {byRef.Count} units ({string.Join(", ", byRef.Select(l => l.Unit!.Property?.Name ?? "?"))}) — needs a human";
 
-        // Match 2 — payer phone belongs to a tenant with an active lease.
-        if (lease is null)
+        // Match 2 — payer phone, only when it is a real number (Safaricom may mask or
+        // omit it: an empty tail used to match EVERY tenant) and fits exactly one tenant.
+        if (lease is null && ambiguity is null)
         {
-            var tail = tx.Msisdn.Length >= 9 ? tx.Msisdn[^9..] : tx.Msisdn;
-            var tenant = await _db.Tenants.Include(t => t.Leases).ThenInclude(l => l.Unit)
-                .FirstOrDefaultAsync(t => t.Phone.EndsWith(tail));
-            lease = tenant?.Leases.FirstOrDefault(l => l.IsActive);
-            unit = lease?.Unit;
-            if (lease is not null) tx.MatchNote = "Matched by payer phone";
+            var digits = new string((tx.Msisdn ?? "").Where(char.IsDigit).ToArray());
+            if (digits.Length >= 9)
+            {
+                var tail = digits[^9..];
+                var hits = await _db.Tenants.Include(t => t.Leases).ThenInclude(l => l.Unit)
+                    .Where(t => t.Phone.EndsWith(tail) && t.Leases.Any(l => l.IsActive)).Take(2).ToListAsync();
+                if (hits.Count == 1)
+                {
+                    lease = hits[0].Leases.First(l => l.IsActive); unit = lease.Unit;
+                    tx.MatchNote = "Matched by payer phone";
+                }
+                else if (hits.Count > 1) ambiguity = "Payer phone fits more than one tenant — needs a human";
+            }
         }
-        else tx.MatchNote = "Matched by account number";
 
         string status;
         Payment? matched = null;
@@ -201,7 +215,7 @@ public class MpesaController : ControllerBase
             {
                 TenantRecordId = lease.LeaseTenantId,
                 TenantName = lease.Tenant?.FullName ?? tx.PayerName,
-                UnitNumber = unit.UnitNumber,
+                UnitNumber = unit.UnitNumber, UnitId = unit.Id,
                 Amount = tx.Amount, Channel = "M-Pesa Paybill",
                 Reference = tx.TransId, PaidAt = DateTime.UtcNow, IsMatched = true,
             };
@@ -214,8 +228,10 @@ public class MpesaController : ControllerBase
         else
         {
             tx.Status = "Unmatched";
-            tx.MatchNote = "No unit or phone match — needs a human";
-            status = $"No match for ref '{tx.BillRefNumber}' — parked in the unmatched queue.";
+            tx.MatchNote = ambiguity ?? "No unit or phone match — needs a human";
+            status = ambiguity is not null
+                ? $"Ref '{tx.BillRefNumber}' is ambiguous — parked in the unmatched queue for a human."
+                : $"No match for ref '{tx.BillRefNumber}' — parked in the unmatched queue.";
         }
 
         _db.MpesaTransactions.Add(tx);

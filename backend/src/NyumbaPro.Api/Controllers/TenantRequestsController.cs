@@ -24,30 +24,19 @@ public class TenantRequestsController : ControllerBase
 
     private ClaimsActor Actor => new(User.FindFirst("name")?.Value ?? "Unknown");
 
-    // Resolve which tenant-record ids are in this staff member's property scope.
-    // Renewals/messages carry a unit number, so we map scope → unit numbers.
-    private async Task<HashSet<string>?> ScopedUnitNumbersAsync()
-    {
-        var scope = User.ScopedPropertyIds();
-        if (scope is null) return null; // full access
-        var nums = await _db.Units.Where(u => scope.Contains(u.PropertyId))
-            .Select(u => u.UnitNumber).ToListAsync();
-        return nums.ToHashSet();
-    }
-
     // ── Renewals ──────────────────────────────────────────────────────────
 
     /// <summary>The renewals worklist — pending first, so nothing lapses silently.</summary>
     [HttpGet("renewals")]
     public async Task<object> Renewals([FromQuery] string? status)
     {
-        var scopedUnits = await ScopedUnitNumbersAsync();
+        var scopedTenants = await User.ScopedTenantIdsAsync(_db);
         var q = _db.LeaseRenewalRequests.AsQueryable();
         if (!string.IsNullOrWhiteSpace(status) && status != "all")
             q = q.Where(r => r.Status == status);
 
         var all = await q.OrderByDescending(r => r.CreatedAt).ToListAsync();
-        if (scopedUnits is not null) all = all.Where(r => scopedUnits.Contains(r.UnitNumber)).ToList();
+        if (scopedTenants is not null) all = all.Where(r => scopedTenants.Contains(r.TenantRecordId)).ToList();
 
         // Pending to the top regardless of date.
         var rows = all
@@ -112,13 +101,13 @@ public class TenantRequestsController : ControllerBase
     [HttpGet("messages")]
     public async Task<object> Messages([FromQuery] string? status)
     {
-        var scopedUnits = await ScopedUnitNumbersAsync();
+        var scopedTenants = await User.ScopedTenantIdsAsync(_db);
         var q = _db.TenantMessages.AsQueryable();
         if (!string.IsNullOrWhiteSpace(status) && status != "all")
             q = q.Where(m => m.Status == status);
 
         var all = await q.OrderByDescending(m => m.CreatedAt).ToListAsync();
-        if (scopedUnits is not null) all = all.Where(m => scopedUnits.Contains(m.UnitNumber)).ToList();
+        if (scopedTenants is not null) all = all.Where(m => scopedTenants.Contains(m.TenantRecordId)).ToList();
 
         var rows = all
             .OrderBy(m => m.Status == "Open" ? 0 : 1)

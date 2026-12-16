@@ -234,25 +234,10 @@ public class OwnersController : ControllerBase
                     lease is not null, lease?.Tenant?.FullName, lease?.LeaseTenantId);
             }).ToList();
 
-        // Collections this month on this owner's units. Water is a pass-through
-        // (collected for the utility, not the owner's money), so we EXCLUDE it —
-        // exactly as the owner's own portal does, so both views show the same
-        // figure. (Demo model keys payments by unit number; a full build keys them
-        // to leases directly.)
-        var unitNos = units.Select(u => u.UnitNumber).ToList();
-        var monthStart = Eat.MonthStartUtc;
-        var grossCollected = await _db.Payments
-            .Where(pm => !pm.IsReversed && unitNos.Contains(pm.UnitNumber) && pm.PaidAt >= monthStart)
-            .SumAsync(pm => (decimal?)pm.Amount) ?? 0;
-        // Isolate water via the same allocator the ledger + owner portal use.
-        var ownerInvoices = await _db.Invoices.Include(i => i.Lines)
-            .Where(i => unitNos.Contains(i.UnitNumber)).ToListAsync();
-        var allNonReversed = await _db.Payments.Where(pm => !pm.IsReversed).ToListAsync();
-        var ownerAlloc = BillingMath.Allocate(ownerInvoices, allNonReversed, await BillingMath.CreditsAsync(_db));
-        var waterCollected = ownerInvoices
-            .Where(i => i.IssuedAt >= monthStart)
-            .Sum(i => BillingMath.PassThroughPaid(ownerAlloc[i.Id]));
-        var collected = grossCollected - waterCollected;
+        // Owner's share of cash received this month on these exact units: everything
+        // but pass-through (water, VAT, custom charges). Same helper as the owner
+        // portal and the payout, so all three show the same figure.
+        var collected = (await BillingMath.CollectedAsync(_db, units.Select(u => u.Id).ToList(), Eat.MonthStartUtc, DateTime.UtcNow.AddMinutes(1))).OwnerShare;
 
         // Payout history is whole-portfolio (OwnerPayout carries no property), and
         // the dedicated payouts endpoint is Finance-oversight only — Managers are

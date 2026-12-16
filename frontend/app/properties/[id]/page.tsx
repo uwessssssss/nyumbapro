@@ -24,9 +24,20 @@ export default function PropertyDetailPage() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
-  useEffect(() => {
-    api.propertyDetail(id).then(setD).catch((e) => setErr((e as Error).message)).finally(() => setLoading(false));
-  }, [id]);
+  const [owners, setOwners] = useState<{ id: string; fullName: string }[] | null>(null);
+  const [ownerMsg, setOwnerMsg] = useState<string | null>(null);
+
+  const load = () => api.propertyDetail(id).then(setD).catch((e) => setErr((e as Error).message)).finally(() => setLoading(false));
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
+  // Owner list for the picker. Finance-only roles get a 403 here — they just see names.
+  useEffect(() => { api.ownersList().then((r) => setOwners(r.items)).catch(() => setOwners(null)); }, []);
+
+  async function changeOwner(unitId: string, ownerId: string) {
+    try {
+      const r = await api.setUnitOwner(unitId, ownerId || null) as { message: string };
+      setOwnerMsg(r.message); load();
+    } catch (e) { setOwnerMsg((e as Error).message); }
+  }
 
   if (loading) return <div className="st"><style dangerouslySetInnerHTML={{ __html: staffStyles }} /><div className="st-card"><Skeleton rows={8} cols="1.4fr 1fr 1fr 1fr" /></div></div>;
 
@@ -126,7 +137,15 @@ export default function PropertyDetailPage() {
                   )}
                 </span>
                 <span style={{ fontSize: 12.5 }}>
-                  {u.ownerId ? (
+                  {owners ? (
+                    // Who owns the unit drives the owner portal, payouts and MRI.
+                    <select className="st-in" style={{ padding: "4px 8px", fontSize: 12.5, maxWidth: 190 }}
+                      aria-label={`Owner of ${u.unitNumber}`} value={u.ownerId ?? ""}
+                      onChange={(e) => changeOwner(u.id, e.target.value)}>
+                      <option value="">Company-owned</option>
+                      {owners.map((o) => <option key={o.id} value={o.id}>{o.fullName}</option>)}
+                    </select>
+                  ) : u.ownerId ? (
                     <Link href={`/owners/${u.ownerId}`} className="st-cell-link">{u.ownerName}</Link>
                   ) : (
                     <span className="st-muted">Company-owned</span>
@@ -134,6 +153,7 @@ export default function PropertyDetailPage() {
                 </span>
               </div>
             ))}
+            {ownerMsg && <div className="st-muted" role="status" style={{ fontSize: 12.5, padding: "10px 4px 0" }}>{ownerMsg}</div>}
           </>
         )}
       </div>

@@ -113,7 +113,7 @@ export default function AccountingPage() {
     const t = tenants.find((x) => x.id === res.tenantId);
     if (!t) { flash("Choose the tenant this payment belongs to."); return; }
     try {
-      const r = await api.recordPayment({ tenantName: t.fullName, unitNumber: t.unitNumber ?? "", amountKes: Number(res.amount),
+      const r = await api.recordPayment({ tenantName: t.fullName, unitNumber: t.unitNumber ?? "", tenantId: t.id, amountKes: Number(res.amount),
         channel: res.channel, reference: res.reference || undefined, paidAt: res.paidAt || undefined }) as { message: string };
       flash(r.message); await load();
     } catch (e) { flash((e as Error).message, true); }

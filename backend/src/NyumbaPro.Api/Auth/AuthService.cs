@@ -39,11 +39,14 @@ public class AuthService
     public async Task<LoginResult?> LoginAsync(string email, string password, Guid? companyId = null)
     {
         // Ignore tenant filter for login — we don't know the tenant until we find the user.
-        var user = await _db.AppUsers.IgnoreQueryFilters()
-            .FirstOrDefaultAsync(u => u.Email == email.Trim().ToLower());
-
-        if (user is null || user.Status != AppUserStatus.Active) return null;
-        if (!BCrypt.Net.BCrypt.Verify(password, user.PasswordHash)) return null;
+        // The same email can exist in more than one company (created before invites were
+        // checked globally). Taking "the first row" depended on database row order and
+        // could lock the real user out — instead, the active account whose password matches.
+        var candidates = await _db.AppUsers.IgnoreQueryFilters()
+            .Where(u => u.Email == email.Trim().ToLower() && u.Status == AppUserStatus.Active)
+            .OrderBy(u => u.Id).ToListAsync();
+        var user = candidates.FirstOrDefault(u => !string.IsNullOrEmpty(u.PasswordHash) && BCrypt.Net.BCrypt.Verify(password, u.PasswordHash));
+        if (user is null) return null;
 
         // Blueprint §1: is this a multi-company person? (Person + UserCompanyRole are global.)
         var person = await _db.People.FirstOrDefaultAsync(pp => pp.Email == email.Trim().ToLower());
@@ -68,7 +71,20 @@ public class AuthService
                     Id = person.Id, FullName = person.FullName, Email = person.Email,
                     TenantId = chosen.CompanyTenantId, Role = chosen.Role, LinkedRecordId = chosen.LinkedRecordId,
                 };
-                return new LoginResult(MintToken(ghost, loginUserId: user.Id), chosen.Role.ToString(), person.FullName, person.Email);
+                // A Manager picked through the company chooser still needs their buildings —
+                // without this claim they were scoped to nothing.
+                string? ghostProps = null;
+                if (chosen.Role == AppRole.Manager)
+                {
+                    var companyUserIds = await _db.AppUsers.IgnoreQueryFilters()
+                        .Where(u => u.TenantId == chosen.CompanyTenantId && u.Email == person.Email.ToLower())
+                        .Select(u => u.Id).ToListAsync();
+                    companyUserIds.Add(person.Id);
+                    ghostProps = string.Join(",", await _db.ManagerAssignments.IgnoreQueryFilters()
+                        .Where(a => a.TenantId == chosen.CompanyTenantId && a.IsActive && companyUserIds.Contains(a.ManagerUserId))
+                        .Select(a => a.PropertyId).Distinct().ToListAsync());
+                }
+                return new LoginResult(MintToken(ghost, ghostProps, loginUserId: user.Id), chosen.Role.ToString(), person.FullName, person.Email);
             }
         }
 

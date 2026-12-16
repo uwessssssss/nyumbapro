@@ -264,7 +264,10 @@ public class AppDbContext : DbContext
         // ═══ UNIQUE CONSTRAINTS — business invariants the database itself defends ═══
         b.Entity<AppUser>().HasIndex(u => new { u.TenantId, u.Email }).IsUnique();       // one account per email per company
         b.Entity<Person>().HasIndex(x => x.Email).IsUnique();                            // global identity
-        b.Entity<ChargeType>().HasIndex(x => new { x.TenantId, x.Code }).IsUnique();     // charge codes unique per company
+        b.Entity<ChargeType>().HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+        b.Entity<Unit>().HasIndex(x => new { x.TenantId, x.PropertyId, x.UnitNumber }).IsUnique();   // no two "B-204" in one building
+        b.Entity<Payment>().HasIndex(x => x.UnitId);                                                  // money joins on the exact unit
+        b.Entity<MaintenanceRequest>().HasIndex(x => x.UnitId);     // charge codes unique per company
         b.Entity<WaterReading>().HasIndex(x => new { x.UnitId, x.Period }).IsUnique();   // one reading per unit per month
         b.Entity<Invoice>().HasIndex(x => new { x.TenantRecordId, x.Period, x.UnitId }); // billing lookups
         b.Entity<Invoice>().HasIndex(x => new { x.UnitId, x.Period }).IsUnique();         // a double-clicked billing run cannot double-bill
@@ -313,8 +316,43 @@ public class AppDbContext : DbContext
     }
 
     // New rows automatically get the current tenant id.
+    /// <summary>
+    /// Every new Payment / MaintenanceRequest gets its exact UnitId, wherever it was
+    /// created: from THIS tenant's leases, the unit whose number matches (else their
+    /// only active lease). Unit numbers repeat across buildings; tenant + number doesn't.
+    /// </summary>
+    private void FillUnitIds()
+    {
+        var pays = ChangeTracker.Entries<Payment>().Where(e => e.State == EntityState.Added && e.Entity.UnitId == null && e.Entity.TenantRecordId != Guid.Empty).Select(e => e.Entity).ToList();
+        var reqs = ChangeTracker.Entries<MaintenanceRequest>().Where(e => e.State == EntityState.Added && e.Entity.UnitId == null && e.Entity.TenantRecordId != Guid.Empty).Select(e => e.Entity).ToList();
+        if (pays.Count + reqs.Count == 0) return;
+
+        var tids = pays.Select(p => p.TenantRecordId).Concat(reqs.Select(r => r.TenantRecordId)).Distinct().ToList();
+        var leases = Leases.Local.Where(l => tids.Contains(l.LeaseTenantId)).Select(l => (Tid: l.LeaseTenantId, l.UnitId, l.IsActive)).ToList();
+        leases.AddRange(Leases.AsNoTracking().Where(l => tids.Contains(l.LeaseTenantId))
+            .Select(l => new { l.LeaseTenantId, l.UnitId, l.IsActive }).AsEnumerable()
+            .Select(l => (Tid: l.LeaseTenantId, l.UnitId, l.IsActive)));
+        var unitIds = leases.Select(l => l.UnitId).Distinct().ToList();
+        var numbers = Units.Local.Where(u => unitIds.Contains(u.Id)).ToDictionary(u => u.Id, u => u.UnitNumber);
+        foreach (var u in Units.AsNoTracking().Where(u => unitIds.Contains(u.Id)).Select(u => new { u.Id, u.UnitNumber }).ToList())
+            numbers.TryAdd(u.Id, u.UnitNumber);
+
+        Guid? Resolve(Guid tid, string number)
+        {
+            var mine = leases.Where(l => l.Tid == tid).Distinct().ToList();
+            var hit = mine.Where(l => numbers.TryGetValue(l.UnitId, out var n) && string.Equals(n, number?.Trim(), StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(l => l.IsActive).Select(l => (Guid?)l.UnitId).FirstOrDefault();
+            if (hit is not null) return hit;
+            var active = mine.Where(l => l.IsActive).Select(l => l.UnitId).Distinct().ToList();
+            return active.Count == 1 ? active[0] : null;
+        }
+        foreach (var p in pays) p.UnitId = Resolve(p.TenantRecordId, p.UnitNumber);
+        foreach (var r in reqs) r.UnitId = Resolve(r.TenantRecordId, r.UnitNumber);
+    }
+
     private void StampTenant()
     {
+        FillUnitIds();
         foreach (var e in ChangeTracker.Entries<ITenantOwned>())
             if (e.State == EntityState.Added && e.Entity.TenantId == Guid.Empty)
             {

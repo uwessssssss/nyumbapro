@@ -301,7 +301,8 @@ public class LedgerController : ControllerBase
         foreach (var p in await _db.Payments.Where(p => !p.IsReversed).ToListAsync())
         {
             if (p.Amount <= 0) continue;
-            var unit = units.Values.FirstOrDefault(u => u.UnitNumber == p.UnitNumber);
+            // The exact unit — by number, another building's "B-204" took the property/owner tag.
+            var unit = p.UnitId is Guid puid ? units.GetValueOrDefault(puid) : null;
             var e = new JournalEntry
             {
                 EntryDate = p.PaidAt, SourceKind = "Payment", SourceId = p.Id,

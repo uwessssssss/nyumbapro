@@ -136,10 +136,13 @@ public class InvitesController : ControllerBase
     public async Task<ActionResult> Create(InviteCreate dto)
     {
         var email = dto.Email.Trim().ToLower();
-        if (await _db.AppUsers.AnyAsync(u => u.Email == email))
-            return Conflict(new { error = "That email already has an account here." });
-        if (!Enum.TryParse<AppRole>(dto.Role, true, out var role) || role is AppRole.Tenant or AppRole.Owner)
+        if (!Enum.TryParse<AppRole>(dto.Role, true, out var role) || !StaffRoles.IsInvitable(role))
             return BadRequest(new { error = "Role must be a staff role (Admin, Manager, Accountant, Director)." });
+        var existing = await _db.AppUsers.IgnoreQueryFilters().Where(u => u.Email == email).Select(u => u.TenantId).ToListAsync();
+        if (existing.Contains(_db.CurrentTenantId))
+            return Conflict(new { error = "That email already has an account here." });
+        if (existing.Count > 0)
+            return Conflict(new { error = "That email already signs in to another company on NyumbaPro. Use a different email, or ask NyumbaPro support to link this person to both companies." });
         if (role == AppRole.Accountant && await _db.AppUsers.AnyAsync(u => u.Role == AppRole.Accountant && u.Status != AppUserStatus.Suspended))
             return Conflict(new { error = "This company already has an Accountant — the blueprint allows exactly one." });
 
@@ -167,6 +170,12 @@ public class InvitesController : ControllerBase
         var inv = await _db.StaffInvites.IgnoreQueryFilters().FirstOrDefaultAsync(i => i.Token == req.Token);
         if (inv is null || inv.AcceptedAt != null || inv.ExpiresAt < DateTime.UtcNow)
             return NotFound(new { error = "Invite not found, already used, or expired." });
+        // Re-checked at acceptance: invites created before the role whitelist could carry
+        // SuperAdmin, and the email may have been taken since.
+        if (!StaffRoles.IsInvitable(inv.Role))
+            return BadRequest(new { error = "This invite carries a role that can't be granted by invitation." });
+        if (await _db.AppUsers.IgnoreQueryFilters().AnyAsync(u => u.Email == inv.Email))
+            return Conflict(new { error = "That email already has a NyumbaPro login. Sign in instead." });
 
         _db.AppUsers.Add(new AppUser
         {
@@ -289,6 +298,25 @@ public class TaxController : ControllerBase
     private readonly AppDbContext _db;
     public TaxController(AppDbContext db) => _db = db;
 
+    /// <summary>"2026-12" → that Kenyan calendar month as a UTC window (00:00 EAT on the 1st).
+    /// Server-clock parsing put 00:00–03:00 EAT payments on the 1st into the previous month.</summary>
+    internal static bool TryMonth(string? period, out DateTime start, out DateTime end)
+    {
+        start = end = default;
+        if (period is null || !System.Text.RegularExpressions.Regex.IsMatch(period, @"^\d{4}-\d{2}$")) return false;
+        var y = int.Parse(period[..4]); var m = int.Parse(period[5..]);
+        if (y < 2000 || y > 2100 || m < 1 || m > 12) return false;
+        start = new DateTime(y, m, 1, 0, 0, 0, DateTimeKind.Utc).AddHours(-3);
+        end = start.AddMonths(1);
+        return true;
+    }
+
+    private async Task<(BillingMath.OwnerCollections C, List<Guid> Units)> RentReceivedAsync(Guid ownerId, DateTime from, DateTime to)
+    {
+        var unitIds = await _db.Units.Where(u => u.OwnerId == ownerId).Select(u => u.Id).ToListAsync();
+        return (await BillingMath.CollectedAsync(_db, unitIds, from, to), unitIds);
+    }
+
     [HttpGet("owners/{ownerId:guid}/summary")]
     public async Task<ActionResult> Summary(Guid ownerId, string? period)
     {
@@ -297,56 +325,61 @@ public class TaxController : ControllerBase
         var profile = await _db.TaxProfiles.FirstOrDefaultAsync(t => t.OwnerId == ownerId);
 
         period ??= Eat.Period;
-        var monthStart = DateTime.Parse(period + "-01").ToUniversalTime();
-        var monthEnd = monthStart.AddMonths(1);
-        var unitNos = await _db.Units.Where(u => u.OwnerId == ownerId).Select(u => u.UnitNumber).ToListAsync();
-        var gross = await _db.Payments
-            .Where(p => !p.IsReversed && unitNos.Contains(p.UnitNumber) && p.PaidAt >= monthStart && p.PaidAt < monthEnd)
-            .SumAsync(p => (decimal?)p.Amount) ?? 0;
+        if (!TryMonth(period, out var monthStart, out var monthEnd))
+            return BadRequest(new { error = "Period must look like 2026-12." });
+        // MRI is on RENT received — not service charge, water, VAT or other pass-through
+        // charges the agent collects on the side. Advance rent counts in the month received.
+        var (c, _) = await RentReceivedAsync(ownerId, monthStart, monthEnd);
+        var gross = c.RentForTax;
 
         var isResident = profile?.IsResident ?? true;
         var mri = KenyaTax.ComputeMri(gross);
-        var (whtRate, withheld, isFinal) = KenyaTax.ComputeWht(gross, isResident);
+        // Withholding is not assumed: a resident's tenant withholds only when KRA has
+        // appointed it a withholding agent. Credits come from actual certificates on the return.
+        var (whtRate, withheld, isFinal) = isResident ? (0m, 0m, false) : KenyaTax.ComputeWht(gross, false);
 
         return Ok(new
         {
             ownerName = owner.FullName, period, grossRentKes = gross,
+            breakdown = new { collectedKes = c.Gross, rentKes = c.Rent, advanceRentKes = c.Advance,
+                              serviceChargeKes = c.ServiceCharge, penaltyKes = c.Penalty, passThroughKes = c.PassThrough },
             kraPin = profile?.KraPin, isResident, mriRegistered = profile?.MriRegistered ?? true,
             mri = new { mri.Rate, mri.TaxKes, mri.InRegime, mri.Note },
-            withholding = new { rate = whtRate, withheldKes = withheld, isFinalTax = isFinal },
+            withholding = new { rate = whtRate, withheldKes = withheld, isFinalTax = isFinal,
+                note = isResident ? "Only if a tenant is an appointed withholding agent — enter certificate amounts on the return." : "Non-resident: withholding is the final tax." },
             filingDueDate = KenyaTax.DueDateFor(period),
             disclaimer = "Indicative only — confirm with a registered tax agent before filing.",
         });
     }
 
-    public record BuildReturn(string Period);
+    public record BuildReturn(string Period, decimal WithholdingCreditKes = 0);
 
     [HttpPost("owners/{ownerId:guid}/mri-return")]
     public async Task<ActionResult> BuildMriReturn(Guid ownerId, BuildReturn dto)
     {
         var owner = await _db.Owners.FirstOrDefaultAsync(o => o.Id == ownerId);
         if (owner is null) return NotFound(new { error = "Owner not found." });
+        if (!TryMonth(dto.Period, out var monthStart, out var monthEnd))
+            return BadRequest(new { error = "Period must look like 2026-12." });
         if (await _db.MriReturns.AnyAsync(r => r.OwnerId == ownerId && r.Period == dto.Period))
             return Conflict(new { error = $"A return for {dto.Period} already exists." });
 
-        var monthStart = DateTime.Parse(dto.Period + "-01").ToUniversalTime();
-        var monthEnd = monthStart.AddMonths(1);
-        var unitNos = await _db.Units.Where(u => u.OwnerId == ownerId).Select(u => u.UnitNumber).ToListAsync();
-        var gross = await _db.Payments
-            .Where(p => !p.IsReversed && unitNos.Contains(p.UnitNumber) && p.PaidAt >= monthStart && p.PaidAt < monthEnd)
-            .SumAsync(p => (decimal?)p.Amount) ?? 0;
-
-        var mri = KenyaTax.ComputeMri(gross);
+        var (c, _) = await RentReceivedAsync(ownerId, monthStart, monthEnd);
+        var gross = c.RentForTax;
+        var probe = KenyaTax.ComputeMri(gross);
+        if (dto.WithholdingCreditKes < 0 || dto.WithholdingCreditKes > probe.TaxKes)
+            return BadRequest(new { error = $"Withholding credit must be between 0 and the MRI of KES {probe.TaxKes:N0} (from withholding certificates)." });
+        var mri = KenyaTax.ComputeMri(gross, dto.WithholdingCreditKes);
         var ret = new MriReturn
         {
             OwnerId = ownerId, Period = dto.Period, GrossRentKes = gross,
-            TaxKes = mri.TaxKes, WithholdingCreditKes = 0, NetPayableKes = mri.NetKes,
+            TaxKes = mri.TaxKes, WithholdingCreditKes = dto.WithholdingCreditKes, NetPayableKes = mri.NetKes,
             DueDate = KenyaTax.DueDateFor(dto.Period),
         };
         _db.MriReturns.Add(ret);
         Audit.Log(_db, new ClaimsActor(User.FindFirst("name")?.Value ?? "Unknown"), "MriReturn.Build", "Owner", ownerId, $"{dto.Period}: KES {mri.TaxKes:N0}");
         await _db.SaveChangesAsync();
-        return Ok(new { id = ret.Id, message = $"Draft MRI return for {owner.FullName} · {dto.Period}: KES {mri.TaxKes:N0} due by {ret.DueDate:d MMM}." });
+        return Ok(new { id = ret.Id, message = $"Draft MRI return for {owner.FullName} · {dto.Period}: KES {mri.NetKes:N0} payable by {ret.DueDate:d MMM}." });
     }
 
     [HttpGet("mri-returns")]

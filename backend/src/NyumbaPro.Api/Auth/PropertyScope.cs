@@ -27,6 +27,23 @@ public static class PropertyScope
     /// documents) that are keyed by tenant id rather than by property, so they
     /// can't be used as a side door around the scoped tenants list.
     /// </summary>
+    /// <summary>Unit ids in the manager's buildings; null = unscoped (sees everything).
+    /// Join money and repairs on THESE — unit numbers repeat across buildings.</summary>
+    public static async Task<List<Guid>?> ScopedUnitIdsAsync(this ClaimsPrincipal user, AppDbContext db)
+    {
+        var scope = user.ScopedPropertyIds();
+        if (scope is null) return null;
+        return await db.Units.Where(u => scope.Contains(u.PropertyId)).Select(u => u.Id).ToListAsync();
+    }
+
+    /// <summary>Tenants with a lease in the manager's buildings; null = unscoped.</summary>
+    public static async Task<List<Guid>?> ScopedTenantIdsAsync(this ClaimsPrincipal user, AppDbContext db)
+    {
+        var scope = user.ScopedPropertyIds();
+        if (scope is null) return null;
+        return await db.Leases.Where(l => scope.Contains(l.Unit!.PropertyId)).Select(l => l.LeaseTenantId).Distinct().ToListAsync();
+    }
+
     public static async Task<bool> CanSeeTenantAsync(this ClaimsPrincipal user, AppDbContext db, Guid tenantRecordId)
     {
         var scope = user.ScopedPropertyIds();
@@ -56,9 +73,10 @@ public static class PropertyScope
             case "inspection": return await db.Inspections.AnyAsync(i => i.Id == id && scope.Contains(i.PropertyId));
             case "expense": return await db.Expenses.AnyAsync(e => e.Id == id && e.PropertyId != null && scope.Contains(e.PropertyId.Value));
             case "maintenance":
-                // Requests carry a unit number, not an id — match it within the manager's buildings.
-                var num = await db.MaintenanceRequests.Where(m => m.Id == id).Select(m => m.UnitNumber).FirstOrDefaultAsync();
-                return num != null && await db.Units.AnyAsync(u => u.UnitNumber == num && scope.Contains(u.PropertyId));
+                // By the exact unit. (Matching the unit NUMBER let a manager act on a
+                // "B-204" in someone else's building.)
+                var mu = await db.MaintenanceRequests.Where(m => m.Id == id).Select(m => m.UnitId).FirstOrDefaultAsync();
+                return mu is Guid muid && await db.Units.AnyAsync(u => u.Id == muid && scope.Contains(u.PropertyId));
             case "kyc":
                 var kt = await db.KycDocuments.Where(k => k.Id == id).Select(k => (Guid?)k.TenantRecordId).FirstOrDefaultAsync();
                 return kt is Guid ktid && await user.CanSeeTenantAsync(db, ktid);

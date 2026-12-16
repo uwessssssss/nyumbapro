@@ -55,6 +55,13 @@ jobs:
           set -o pipefail
           dotnet build backend/NyumbaPro.sln -c Release 2>&1 | tee ci-out/backend-build.log
 
+      - name: Unit tests (money math)
+        id: unit
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          dotnet test backend/tests/NyumbaPro.Tests -c Release --logger "console;verbosity=normal" 2>&1 | tee ci-out/unit-tests.log
+
       - name: Frontend install + build
         id: frontend
         continue-on-error: true
@@ -180,8 +187,16 @@ jobs:
           dotnet tool install --global dotnet-ef --version 8.0.6
           cd backend/src/NyumbaPro.Api
           if [ -d Data/Migrations ]; then
-            # Migrations exist: prove the model has no un-migrated changes.
-            dotnet ef migrations has-pending-model-changes 2>&1 | tee "$GITHUB_WORKSPACE/ci-out/migrations.log"
+            # Migrations exist: prove the model has no un-migrated changes. If it does,
+            # generate the missing migration (name from backend/.next-migration), publish
+            # it to ci-results/migrations-new/ for committing, and fail the step.
+            if ! dotnet ef migrations has-pending-model-changes 2>&1 | tee "$GITHUB_WORKSPACE/ci-out/migrations.log"; then
+              NAME=$(cat "$GITHUB_WORKSPACE/backend/.next-migration" 2>/dev/null || echo Pending)
+              dotnet ef migrations add "$NAME" -o Data/Migrations 2>&1 | tee -a "$GITHUB_WORKSPACE/ci-out/migrations.log"
+              mkdir -p "$GITHUB_WORKSPACE/ci-out/migrations-new"
+              cp Data/Migrations/*_"$NAME"*.cs Data/Migrations/AppDbContextModelSnapshot.cs "$GITHUB_WORKSPACE/ci-out/migrations-new/"
+              exit 1
+            fi
           else
             dotnet ef migrations add Initial -o Data/Migrations 2>&1 | tee "$GITHUB_WORKSPACE/ci-out/migrations.log"
             mkdir -p "$GITHUB_WORKSPACE/ci-out/migrations" && cp Data/Migrations/*.cs "$GITHUB_WORKSPACE/ci-out/migrations/"
@@ -194,6 +209,7 @@ jobs:
             echo "commit=${GITHUB_SHA}"
             echo "gates=${{ steps.gates.outcome }}"
             echo "backend=${{ steps.backend.outcome }}"
+            echo "unit=${{ steps.unit.outcome }}"
             echo "frontend=${{ steps.frontend.outcome }}"
             echo "smoke=${{ steps.smoke.outcome }}"
             echo "screens=${{ steps.screens.outcome }}"
@@ -211,6 +227,6 @@ jobs:
       - name: Fail if anything failed
         if: always()
         run: |
-          for s in "${{ steps.gates.outcome }}" "${{ steps.backend.outcome }}" "${{ steps.frontend.outcome }}" "${{ steps.smoke.outcome }}" "${{ steps.gate.outcome }}" "${{ steps.adopt.outcome }}" "${{ steps.migrations.outcome }}"; do
+          for s in "${{ steps.gates.outcome }}" "${{ steps.backend.outcome }}" "${{ steps.unit.outcome }}" "${{ steps.frontend.outcome }}" "${{ steps.smoke.outcome }}" "${{ steps.gate.outcome }}" "${{ steps.adopt.outcome }}" "${{ steps.migrations.outcome }}"; do
             [ "$s" = "failure" ] && exit 1
           done; exit 0

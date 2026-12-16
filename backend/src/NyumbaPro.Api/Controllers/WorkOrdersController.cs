@@ -57,8 +57,8 @@ public class WorkOrdersController : ControllerBase
 
         if (scope != null)
         {
-            var unitNos = await _db.Units.Where(u => scope.Contains(u.PropertyId)).Select(u => u.UnitNumber).ToListAsync();
-            q = q.Where(m => unitNos.Contains(m.UnitNumber));
+            var unitIds = await _db.Units.Where(u => scope.Contains(u.PropertyId)).Select(u => u.Id).ToListAsync();
+            q = q.Where(m => m.UnitId != null && unitIds.Contains(m.UnitId.Value));
         }
         if (!string.IsNullOrWhiteSpace(status) && status != "all") q = q.Where(m => m.Status == status);
         if (!string.IsNullOrWhiteSpace(priority) && priority != "all") q = q.Where(m => m.Priority == priority);
@@ -175,7 +175,7 @@ public class WorkOrdersController : ControllerBase
         // Raise the expense once, against the unit's property.
         if (dto.RaiseExpense && m.ActualCostKes is decimal cost && cost > 0 && m.ExpenseId is null)
         {
-            var unit = await _db.Units.FirstOrDefaultAsync(u => u.UnitNumber == m.UnitNumber);
+            var unit = m.UnitId is Guid muid ? await _db.Units.FirstOrDefaultAsync(u => u.Id == muid) : null;
             var exp = new Expense
             {
                 Category = m.Category is "Plumbing" or "Electrical" ? "Repairs" : "Maintenance",

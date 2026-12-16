@@ -48,18 +48,20 @@ export default function SubscriptionBanner() {
       {!s.pending && (s.canPay
         ? <Link className="sub-bn-cta" href="/settings#subscription">Pay now</Link>
         : <span className="sub-bn-note">Ask your administrator to renew.</span>)}
-      <style jsx>{`
+      <style dangerouslySetInnerHTML={{ __html: BANNER_CSS }} />
+    </div>
+  );
+}
+
+const BANNER_CSS = `
         .sub-bn { display: flex; align-items: center; gap: 10px; padding: 10px 22px; font-size: 13px;
           border-bottom: 1px solid; line-height: 1.4; }
         .is-soon { background: #FFF7E6; color: #7A4E12; border-color: #F1DDB4; }
         .is-locked { background: #FDECEA; color: #8A1F14; border-color: #F3C7C1; }
         .sub-bn-dot { width: 8px; height: 8px; border-radius: 99px; background: currentColor; flex: none; }
         .sub-bn-txt { flex: 1; min-width: 0; }
-        .sub-bn :global(.sub-bn-cta) { flex: none; font-weight: 600; color: inherit; text-decoration: none;
+        .sub-bn .sub-bn-cta { flex: none; font-weight: 600; color: inherit; text-decoration: none;
           border: 1px solid currentColor; border-radius: 8px; padding: 5px 12px; }
         .sub-bn-note { flex: none; font-size: 12px; opacity: .85; }
         @media (max-width: 560px) { .sub-bn { padding: 10px 14px; font-size: 12.5px; } }
-      `}</style>
-    </div>
-  );
-}
+      `;

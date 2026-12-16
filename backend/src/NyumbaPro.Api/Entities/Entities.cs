@@ -17,6 +17,14 @@ public enum AppRole
     Broker,       // external agent portal — their vacancies, leads, commissions
     SuperAdmin,   // platform level — runs NyumbaPro itself, provisions companies
 }
+
+/// <summary>The only roles a company may invite. Everything else (SuperAdmin, Owner,
+/// Tenant, Broker) is created by its own flow — an invite used to accept ANY role,
+/// so a company admin could mint a platform SuperAdmin.</summary>
+public static class StaffRoles
+{
+    public static bool IsInvitable(AppRole r) => r is AppRole.Admin or AppRole.Manager or AppRole.Accountant or AppRole.Director;
+}
 public enum AppUserStatus { Invited, Active, Suspended }
 
 public class SaasTenant
@@ -105,6 +113,9 @@ public class Payment : ITenantOwned
     public Guid TenantRecordId { get; set; }
     public string TenantName { get; set; } = "";
     public string UnitNumber { get; set; } = "";
+    /// <summary>The exact unit paid for. Unit NUMBERS repeat across buildings — join money
+    /// on this, never on UnitNumber (kept for display). Filled on save from the tenant's lease.</summary>
+    public Guid? UnitId { get; set; }
     public string Channel { get; set; } = "";
     public decimal Amount { get; set; }
     public string Reference { get; set; } = "";
@@ -778,6 +789,9 @@ public class Invoice : ITenantOwned
     public DateTime IssuedAt { get; set; } = DateTime.UtcNow;
     public DateTime DueDate { get; set; }
     public bool PenaltyApplied { get; set; }
+    /// <summary>Highest debt-escalation level already notified for this invoice (0 = none).
+    /// Each run only notifies NEW levels — it used to re-send every reminder every run.</summary>
+    public int EscalationLevelNotified { get; set; }
     public List<InvoiceLine> Lines { get; set; } = new();
 }
 
@@ -880,6 +894,8 @@ public class MaintenanceRequest : ITenantOwned
     public Guid TenantRecordId { get; set; }          // which tenant reported it
     public string TenantName { get; set; } = "";
     public string UnitNumber { get; set; } = "";
+    /// <summary>The exact unit (numbers repeat across buildings). Filled on save from the tenant's lease.</summary>
+    public Guid? UnitId { get; set; }
     public string Category { get; set; } = "Other";   // Plumbing | Electrical | Security | Other
     public string Title { get; set; } = "";
     public string? Description { get; set; }

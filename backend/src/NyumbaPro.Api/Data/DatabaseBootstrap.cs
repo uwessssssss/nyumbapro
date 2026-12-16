@@ -35,8 +35,44 @@ public static class DatabaseBootstrap
         }
 
         var pending = db.Database.GetPendingMigrations().ToList();
-        if (pending.Count > 0) log.LogInformation("Applying migrations: {Migrations}", string.Join(", ", pending));
+        if (pending.Count > 0)
+        {
+            log.LogInformation("Applying migrations: {Migrations}", string.Join(", ", pending));
+            if (hasTables) DedupeUnitNumbers(db, log);   // or the unique (property, unit number) index can't be built
+        }
         db.Database.Migrate();
+        BackfillUnitIds(db, log);
+    }
+
+    /// <summary>Two units with the same number in ONE building: rename the later ones
+    /// "B-204 (2)" so the unique index can exist. Logged so someone can tidy them.</summary>
+    private static void DedupeUnitNumbers(AppDbContext db, ILogger log)
+    {
+        var n = db.Database.ExecuteSqlRaw(@"
+            WITH d AS (SELECT ""Id"", row_number() OVER (PARTITION BY ""TenantId"", ""PropertyId"", upper(""UnitNumber"") ORDER BY ""Id"") AS rn FROM ""Units"")
+            UPDATE ""Units"" u SET ""UnitNumber"" = u.""UnitNumber"" || ' (' || d.rn || ')' FROM d WHERE u.""Id"" = d.""Id"" AND d.rn > 1");
+        if (n > 0) log.LogWarning("Renamed {Count} duplicate unit number(s) within the same property to '<number> (n)'. Review them under Units.", n);
+    }
+
+    /// <summary>Payments / repair requests saved before UnitId existed: tenant + unit
+    /// number identifies the unit (the number alone does not). Idempotent.</summary>
+    private static void BackfillUnitIds(AppDbContext db, ILogger log)
+    {
+        foreach (var table in new[] { "Payments", "MaintenanceRequests" })
+        {
+            // table is one of two constants above — not user input.
+            var sql = $@"
+                UPDATE ""{table}"" t SET ""UnitId"" = s.""UnitId"" FROM (
+                    SELECT DISTINCT ON (x.""Id"") x.""Id"" AS rid, l.""UnitId""
+                    FROM ""{table}"" x
+                    JOIN ""Leases"" l ON l.""LeaseTenantId"" = x.""TenantRecordId""
+                    JOIN ""Units"" u ON u.""Id"" = l.""UnitId"" AND upper(u.""UnitNumber"") = upper(x.""UnitNumber"")
+                    WHERE x.""UnitId"" IS NULL
+                    ORDER BY x.""Id"", l.""IsActive"" DESC) s
+                WHERE t.""Id"" = s.rid";
+            var n = db.Database.ExecuteSqlRaw(sql);
+            if (n > 0) log.LogInformation("Linked {Count} {Table} row(s) to their exact unit.", n, table);
+        }
     }
 
     private static bool Exists(AppDbContext db, string table) =>
