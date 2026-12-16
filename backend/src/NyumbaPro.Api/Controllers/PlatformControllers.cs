@@ -306,8 +306,11 @@ public class TaxController : ControllerBase
         if (period is null || !System.Text.RegularExpressions.Regex.IsMatch(period, @"^\d{4}-\d{2}$")) return false;
         var y = int.Parse(period[..4]); var m = int.Parse(period[5..]);
         if (y < 2000 || y > 2100 || m < 1 || m > 12) return false;
-        start = new DateTime(y, m, 1, 0, 0, 0, DateTimeKind.Utc).AddHours(-3);
-        end = start.AddMonths(1);
+        var first = new DateTime(y, m, 1, 0, 0, 0, DateTimeKind.Utc);
+        start = first.AddHours(-3);
+        // From the NEXT month's 1st — start.AddMonths(1) from "30 Nov 21:00" lands on
+        // 30 Dec, silently dropping 31 December from December (caught by a unit test).
+        end = first.AddMonths(1).AddHours(-3);
         return true;
     }
 

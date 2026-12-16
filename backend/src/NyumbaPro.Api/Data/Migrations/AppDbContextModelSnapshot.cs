@@ -846,6 +846,9 @@ namespace NyumbaPro.Api.Data.Migrations
                     b.Property<DateTime>("DueDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("EscalationLevelNotified")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("IssuedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -1324,6 +1327,9 @@ namespace NyumbaPro.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("UnitNumber")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1335,6 +1341,8 @@ namespace NyumbaPro.Api.Data.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UnitId");
 
                     b.ToTable("MaintenanceRequests");
                 });
@@ -1725,6 +1733,9 @@ namespace NyumbaPro.Api.Data.Migrations
                     b.Property<Guid>("TenantRecordId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("UnitNumber")
                         .IsRequired()
                         .HasColumnType("text");
@@ -1734,6 +1745,8 @@ namespace NyumbaPro.Api.Data.Migrations
                     b.HasIndex("PaidAt");
 
                     b.HasIndex("TenantRecordId");
+
+                    b.HasIndex("UnitId");
 
                     b.ToTable("Payments");
                 });
@@ -2256,6 +2269,9 @@ namespace NyumbaPro.Api.Data.Migrations
                     b.HasIndex("OwnerId");
 
                     b.HasIndex("PropertyId");
+
+                    b.HasIndex("TenantId", "PropertyId", "UnitNumber")
+                        .IsUnique();
 
                     b.ToTable("Units");
                 });
