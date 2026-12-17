@@ -560,6 +560,21 @@ if [ "$CODE" = 200 ] && echo "$BODY" | grep -qE '"message":"(No debts|[0-9]+ deb
   PASS=$((PASS+1)); echo "  ✓ re-running the debt ladder sends no repeat SMS"
 else FAIL=$((FAIL+1)); echo "  ✗ debt ladder re-run: HTTP $CODE ${BODY:0:160}"; fi
 
+echo "═══ 8 · Money, access and staff (audit 16 Dec, round 2) ═══"
+req mgr1 POST /api/water-readings "{\"unitId\":\"$CLASH\",\"currentReading\":99999}"
+check "Kileleshwa manager can't record water on a Westlands unit" 404 "" 403
+req mgr1 POST /api/key-register "{\"unitId\":\"$CLASH\",\"keyLabel\":\"Front\",\"holderName\":\"x\"}"
+check "…nor issue its keys" 404 "" 403
+req acct POST /api/mpesa/c2b-simulate '{"amountKes":-5000,"billRefNumber":"B-204","phone":"254700000002","payerName":"Neg"}'
+check "simulated payment with a negative amount refused" 400 "more than zero"
+req mgr1 POST /api/messages/00000000-0000-0000-0000-000000000000/retry
+check "manager can't re-send company messages" 403 "" 401
+req acct POST /api/auth/change-password '{"currentPassword":"nope","newPassword":"AnotherPass123!"}'
+check "change password needs the current one" 400 "current password"
+req acct POST /api/auth/change-password '{"currentPassword":"Password123!","newPassword":"short"}'
+check "change password refuses a short one" 400 "10 characters"
+req admin GET "/api/tenant-scoring?search=a";                    check "tenant search answers (duplicate names can't crash it)" 200 rows
+
 echo ""
 echo "═══════════════════════════════════"
 printf '  PASS %d · FAIL %d\n' "$PASS" "$FAIL"

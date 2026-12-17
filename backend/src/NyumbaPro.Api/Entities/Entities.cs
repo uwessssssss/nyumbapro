@@ -884,6 +884,9 @@ public class Notice : ITenantOwned
     public string Body { get; set; } = "";
     public string PostedBy { get; set; } = "";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>Comma-separated property ids the notice is for; null = the whole company.
+    /// A Manager's notice is limited to their own buildings.</summary>
+    public string? PropertyIds { get; set; }
 }
 
 /// <summary>A repair/issue reported by a tenant, worked by staff, done by a vendor.</summary>

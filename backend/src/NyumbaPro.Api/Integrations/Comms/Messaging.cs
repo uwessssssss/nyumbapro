@@ -180,6 +180,27 @@ public class Messaging
         return m;
     }
 
+    /// <summary>
+    /// Write an SMS to the outbox as Queued and return at once; <see cref="OutboxWorker"/>
+    /// sends it a few seconds later. For anything sent in bulk or inside a time-critical
+    /// request (notices to a whole building, debt reminders, the M-Pesa receipt that
+    /// Safaricom waits on): sending 2,000 texts one by one inside the request held it open
+    /// for minutes, and a timeout + retry sent them all twice.
+    /// </summary>
+    public OutboundMessage QueueSms(string to, string body, string purpose,
+        string? context = null, string? relatedKind = null, Guid? relatedId = null)
+    {
+        var m = new OutboundMessage
+        {
+            Channel = "SMS", To = SmsSender.Normalize(to), Body = body,
+            Purpose = purpose, Context = context ?? purpose, Status = "Queued",
+            RelatedKind = relatedKind, RelatedId = relatedId, Attempts = 0,
+        };
+        if (string.IsNullOrWhiteSpace(m.To)) { m.Status = "Failed"; m.Error = "No usable phone number"; }
+        _db.OutboundMessages.Add(m);
+        return m;
+    }
+
     public async Task<OutboundMessage> EmailAsync(string to, string subject, string body, string purpose,
         string? relatedKind = null, Guid? relatedId = null)
     {
@@ -207,6 +228,8 @@ public class Messaging
         Apply(m, r, m.Channel == "Email" ? (_email.Live ? "Smtp" : null) : (_sms.Live ? "AfricasTalking" : null));
         return m;
     }
+
+    internal static void ApplyResult(OutboundMessage m, SendResult r, string? provider) => Apply(m, r, provider);
 
     private static void Apply(OutboundMessage m, SendResult r, string? provider)
     {

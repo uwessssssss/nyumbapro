@@ -96,6 +96,7 @@ public class LeasingController : ControllerBase
         if (string.IsNullOrWhiteSpace(dto.ProspectName)) return BadRequest(new { error = "Who is the prospect?" });
         var unit = await _db.Units.Include(u => u.Leases).FirstOrDefaultAsync(u => u.Id == dto.UnitId);
         if (unit is null) return NotFound(new { error = "Unit not found." });
+        if (!await User.CanSeeEntityAsync(_db, "unit", dto.UnitId)) return NotFound(new { error = "Unit not found." });
         if (unit.Leases.Any(l => l.IsActive)) return Conflict(new { error = "That unit is occupied — pick a vacant one." });
 
         _db.Leads.Add(new Lead { UnitId = dto.UnitId, BrokerId = dto.BrokerId, ProspectName = dto.ProspectName.Trim(), ProspectPhone = dto.ProspectPhone.Trim() });
@@ -197,6 +198,7 @@ public class KycController : ControllerBase
     public async Task<ActionResult> Add(KycUpsert dto)
     {
         if (!await _db.Tenants.AnyAsync(t => t.Id == dto.TenantRecordId)) return NotFound(new { error = "Tenant not found." });
+        if (!await User.CanSeeTenantAsync(_db, dto.TenantRecordId)) return NotFound(new { error = "Tenant not found." });
         _db.KycDocuments.Add(new KycDocument { TenantRecordId = dto.TenantRecordId, DocType = dto.DocType, FileName = dto.FileName });
         await _db.SaveChangesAsync();
         return Ok(new { message = "Document registered — pending verification." });

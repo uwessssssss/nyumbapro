@@ -26,6 +26,15 @@ public class PlatformController : ControllerBase
     private readonly AppDbContext _db;
     public PlatformController(AppDbContext db) => _db = db;
 
+    /// <summary>A shown-once temporary password: 20 random characters (about 120 bits).
+    /// It used to be 8 hex characters, and with no way to change a password it stayed for good.</summary>
+    private static string TempPassword()
+    {
+        const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+        var chars = System.Security.Cryptography.RandomNumberGenerator.GetItems<char>(alphabet, 20);
+        return $"Np-{new string(chars)}!";
+    }
+
     /// <summary>Every management company with its subscription and portfolio size —
     /// the company → properties → units hierarchy made visible.</summary>
     [HttpGet("companies")]
@@ -80,7 +89,7 @@ public class PlatformController : ControllerBase
         _db.SaasTenants.Add(tenant);
         _db.Subscriptions.Add(new Subscription { SaasTenantId = tenant.Id, PlanId = plan.Id, Status = "Active", CurrentPeriodEnd = DateTime.UtcNow.AddMonths(1) });
 
-        var tempPassword = $"Np-{Guid.NewGuid().ToString("N")[..8]}!";
+        var tempPassword = TempPassword();
         _db.CompanySettings.Add(new CompanySettings { TenantId = tenant.Id, CompanyName = tenant.CompanyName });
         _db.AppUsers.Add(new AppUser
         {
@@ -101,6 +110,8 @@ public class PlatformController : ControllerBase
         var t = await _db.SaasTenants.FirstOrDefaultAsync(x => x.Id == id);
         if (t is null || t.Id == PlatformTenantId) return NotFound(new { error = "Company not found." });
         t.IsActive = !t.IsActive;
+        // Take effect on the next request, not after the 60-second cache runs out.
+        HttpContext.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>().Remove($"company-active:{id}");
         Audit.Log(_db, new ClaimsActor(User.FindFirst("name")?.Value ?? "Platform"),
             t.IsActive ? "Platform.Activate" : "Platform.Suspend", "SaasTenant", id, t.CompanyName);
         await _db.SaveChangesAsync();
@@ -309,7 +320,7 @@ public class PlatformController : ControllerBase
         if (await _db.AppUsers.IgnoreQueryFilters().AnyAsync(u => u.Email == email))
             return Conflict(new { error = "That email already has an account." });
 
-        var temp = $"Np-{Guid.NewGuid().ToString("N")[..8]}!";
+        var temp = TempPassword();
         _db.AppUsers.Add(new AppUser
         {
             TenantId = PlatformTenantId, FullName = dto.FullName.Trim(), Email = email,

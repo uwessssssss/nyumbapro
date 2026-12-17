@@ -66,7 +66,7 @@ public class StatementController : ControllerBase
         // Allocation is per tenant, so only this tenant's rows are needed. (This used to
         // load the whole company's invoices on every tenant-portal page view.)
         var invoices = await _db.Invoices.Include(i => i.Lines).Where(i => i.TenantRecordId == tenantId).ToListAsync();
-        var payments = await _db.Payments.Where(p => !p.IsReversed && p.TenantRecordId == tenantId).ToListAsync();
+        var payments = await _db.Payments.Where(p => p.IsMatched && !p.IsReversed && p.TenantRecordId == tenantId).ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
 
         var own = invoices.Where(i => i.TenantRecordId == tenantId).ToList();

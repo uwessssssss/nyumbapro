@@ -286,6 +286,23 @@ public class AppDbContext : DbContext
         b.Entity<CreditNote>().HasIndex(x => x.InvoiceId);
         b.Entity<WriteOff>().HasIndex(x => x.InvoiceId);                                     // ledger scans
         b.Entity<AuditLog>().HasIndex(x => x.CreatedAt);
+
+        // Company-first indexes. Every query is filtered by TenantId (the global query
+        // filter), but none of the busy tables had an index starting with it, so each
+        // company's query read every company's rows. (Audit, 16 Dec 2026.)
+        b.Entity<Invoice>().HasIndex(x => new { x.TenantId, x.Period });
+        b.Entity<Invoice>().HasIndex(x => new { x.TenantId, x.IssuedAt });
+        b.Entity<Payment>().HasIndex(x => new { x.TenantId, x.PaidAt });
+        b.Entity<Payment>().HasIndex(x => new { x.TenantId, x.IsMatched, x.IsReversed });   // the unmatched queue and "counts as received"
+        b.Entity<Tenant>().HasIndex(x => x.TenantId);
+        b.Entity<Lease>().HasIndex(x => new { x.TenantId, x.IsActive });
+        b.Entity<JournalEntry>().HasIndex(x => new { x.TenantId, x.EntryDate });
+        b.Entity<OutboundMessage>().HasIndex(x => new { x.TenantId, x.CreatedAt });
+        b.Entity<MaintenanceRequest>().HasIndex(x => new { x.TenantId, x.Status });
+        b.Entity<Expense>().HasIndex(x => new { x.TenantId, x.IncurredAt });
+        // M-Pesa callbacks find the company by shortcode, across all companies.
+        b.Entity<CompanySettings>().HasIndex(x => x.MpesaPaybill);
+        b.Entity<CompanySettings>().HasIndex(x => x.MpesaTill);
         b.Entity<Deposit>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         b.Entity<Block>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         b.Entity<Broker>().HasQueryFilter(e => e.TenantId == CurrentTenantId);

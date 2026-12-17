@@ -254,7 +254,9 @@ public class UnitsController : ControllerBase
     [HttpPost("bulk")]
     public async Task<ActionResult> Bulk(BulkUnits dto)
     {
-        var props = await _db.Properties.ToListAsync();
+        // A Manager can only add units to their own buildings (single create already checks).
+        var scope = User.ScopedPropertyIds();
+        var props = await _db.Properties.Where(p => scope == null || scope.Contains(p.Id)).ToListAsync();
         var sub = await _db.Subscriptions.FirstOrDefaultAsync(sb => sb.SaasTenantId == _db.CurrentTenantId);
         var plan = sub is null ? null : await _db.Plans.FirstOrDefaultAsync(pl => pl.Id == sub.PlanId);
         var used = await _db.Units.CountAsync();

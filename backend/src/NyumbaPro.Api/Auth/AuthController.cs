@@ -17,29 +17,45 @@ public class AuthController : ControllerBase
     public record LoginRequest(string Email, string Password, Guid? CompanyId = null);
 
     /// <summary>Log in. On success, sets an httpOnly JWT cookie and returns the role.</summary>
-    // Per-ACCOUNT lockout on top of the per-IP rate limit: 5 wrong passwords lock
-    // the email for 15 minutes, so spreading a guessing attack across many IPs
-    // doesn't help. In-memory: resets on restart and isn't shared across servers,
-    // which is acceptable for a single instance; move to Redis when you scale out.
+    // Two lockouts on top of the per-IP rate limit:
+    //  · email + IP: 5 wrong passwords lock THAT address out of THAT account for 15 min.
+    //    Keyed on the email alone, anyone who knew a colleague's email could lock them
+    //    out of work with 5 bad guesses from anywhere.
+    //  · email alone, at a much higher bar (25 in 15 min): stops a guessing attack spread
+    //    across many IPs, which only a deliberate, distributed attack can trip.
+    // In-memory: resets on restart and isn't shared across servers, which is acceptable
+    // for a single instance; move to Redis when you scale out.
     private static readonly ConcurrentDictionary<string, (int Fails, DateTime Until)> _fails = new();
+    private static readonly ConcurrentDictionary<string, (int Fails, DateTime WindowStart, DateTime Until)> _emailFails = new();
+    private const int PerAddressLimit = 5, PerEmailLimit = 25;
+    private static readonly TimeSpan LockFor = TimeSpan.FromMinutes(15);
 
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
     [HttpPost("login")]
     public async Task<ActionResult> Login(LoginRequest req)
     {
-        var key = (req.Email ?? "").Trim().ToLowerInvariant();
-        if (_fails.TryGetValue(key, out var f) && f.Until > DateTime.UtcNow)
-            return StatusCode(429, new { error = $"Too many wrong passwords. Try again after {f.Until.ToLocalTime():HH:mm}, or reset your password." });
+        var email = (req.Email ?? "").Trim().ToLowerInvariant();
+        var key = $"{email}|{HttpContext.Connection.RemoteIpAddress}";
+        var now = DateTime.UtcNow;
+        if ((_fails.TryGetValue(key, out var f) && f.Until > now)
+            || (_emailFails.TryGetValue(email, out var ef) && ef.Until > now))
+            return StatusCode(429, new { error = "Too many wrong passwords. Wait 15 minutes and try again, or ask your administrator to reset your password." });
 
         var result = await _auth.LoginAsync(req.Email ?? "", req.Password ?? "", req.CompanyId);
         if (result is null)
         {
             var n = _fails.AddOrUpdate(key, _ => (1, DateTime.MinValue), (_, v) => (v.Fails + 1, v.Until));
-            if (n.Fails >= 5) _fails[key] = (0, DateTime.UtcNow.AddMinutes(15));
+            if (n.Fails >= PerAddressLimit) _fails[key] = (0, now.Add(LockFor));
+            var e = _emailFails.AddOrUpdate(email, _ => (1, now, DateTime.MinValue),
+                (_, v) => now - v.WindowStart > LockFor ? (1, now, v.Until) : (v.Fails + 1, v.WindowStart, v.Until));
+            if (e.Fails >= PerEmailLimit) _emailFails[email] = (0, now, now.Add(LockFor));
             return Unauthorized(new { error = "Invalid email or password." });
         }
         _fails.TryRemove(key, out _);
+
+        if (result.CompanySuspended)
+            return StatusCode(403, new { error = "This company's NyumbaPro account is suspended. Contact NyumbaPro support.", code = "company_suspended" });
 
         // Multi-company person, no company chosen yet → send the picker (no cookie).
         if (result.NeedsCompanySelection)
@@ -72,6 +88,22 @@ public class AuthController : ControllerBase
             email = User.FindFirstValue("email"),
             role = User.FindFirstValue(ClaimTypes.Role),
         });
+    }
+
+    public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+
+    /// <summary>Change your own password. There was no way to do this at all, so a
+    /// temporary password handed out at signup or invite stayed the password for good.</summary>
+    [Authorize]
+    [EnableRateLimiting("password")]
+    [HttpPost("change-password")]
+    public async Task<ActionResult> ChangePassword(ChangePasswordRequest req)
+    {
+        if (!Guid.TryParse(User.FindFirstValue("login_uid") ?? User.FindFirstValue("sub"), out var uid))
+            return Unauthorized(new { error = "Sign in again." });
+        var error = await _auth.ChangePasswordAsync(uid, req.CurrentPassword ?? "", req.NewPassword ?? "");
+        if (error is not null) return BadRequest(new { error });
+        return Ok(new { message = "Password changed." });
     }
 
     [Authorize]

@@ -78,6 +78,8 @@ builder.Services.AddSingleton(cfg.GetSection("Email").Get<EmailOptions>() ?? new
 builder.Services.AddHttpClient<SmsSender>();
 builder.Services.AddScoped<EmailSender>();
 builder.Services.AddScoped<Messaging>();
+// Sends queued SMS outside the web request (notices, debt reminders, M-Pesa receipts).
+builder.Services.AddHostedService<NyumbaPro.Api.Integrations.Comms.OutboxWorker>();
 
 // ---- JWT Bearer auth; read the token from the np_token cookie ----
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -153,6 +155,12 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("auth", http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // Changing a password checks the current one, so it is also a guessing target for
+    // anyone holding a stolen session. Its own bucket: sharing the login one meant a
+    // few sign-ins from an office's single IP could block a password change.
+    o.AddPolicy("password", http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -247,6 +255,29 @@ app.Use(async (ctx, next) =>
             ctx.Response.Cookies.Delete("np_token", new CookieOptions { Path = "/" });
             ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
             await ctx.Response.WriteAsJsonAsync(new { error = "Your account has been deactivated. Contact your administrator." });
+            return;
+        }
+    }
+    // Suspended company: the platform team switched it off. Every signed-in request
+    // from its staff, tenants and owners stops, not just new logins. SuperAdmins
+    // (platform team) are never blocked, or nobody could switch it back on.
+    if (ctx.User.Identity?.IsAuthenticated == true && tenant.TenantId != Guid.Empty
+        && ctx.User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value != "SuperAdmin"
+        && !ctx.Request.Path.StartsWithSegments("/api/auth/logout"))
+    {
+        var cache = ctx.RequestServices.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
+        var tid = tenant.TenantId;
+        var companyActive = await cache.GetOrCreateAsync($"company-active:{tid}", async e =>
+        {
+            e.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(60);
+            var db = ctx.RequestServices.GetRequiredService<AppDbContext>();
+            return !await db.SaasTenants.IgnoreQueryFilters().AnyAsync(t => t.Id == tid && !t.IsActive);
+        });
+        if (!companyActive)
+        {
+            ctx.Response.Cookies.Delete("np_token", new CookieOptions { Path = "/" });
+            ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await ctx.Response.WriteAsJsonAsync(new { error = "This company's NyumbaPro account is suspended. Contact NyumbaPro support.", code = "company_suspended" });
             return;
         }
     }

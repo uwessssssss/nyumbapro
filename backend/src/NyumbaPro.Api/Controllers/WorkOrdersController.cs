@@ -240,8 +240,10 @@ public class WorkOrdersController : ControllerBase
     public async Task<object> VendorQueue(Guid vendorId)
     {
         var now = DateTime.UtcNow;
+        var scopedUnits = await User.ScopedUnitIdsAsync(_db);
         var jobs = await _db.MaintenanceRequests
             .Where(m => m.VendorId == vendorId && m.Status != "Closed" && m.Status != "Cancelled")
+            .Where(m => scopedUnits == null || (m.UnitId != null && scopedUnits.Contains(m.UnitId.Value)))
             .OrderByDescending(m => m.Priority == "Emergency").ThenBy(m => m.SlaDueAt)
             .ToListAsync();
         return new { items = jobs.Select(m => View(m, now)) };
@@ -251,9 +253,11 @@ public class WorkOrdersController : ControllerBase
     {
         // Staff can always act. A vendor could act on their own jobs once vendor
         // auth lands; today only staff roles reach these endpoints.
+        // A Manager only on jobs in their own buildings: the cost entered at resolve
+        // becomes an expense charged against that building's owner.
         var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
-        if (role is "Admin" or "Manager" or "Accountant") return true;
-        await Task.CompletedTask;
+        if (role is "Admin" or "Accountant") return true;
+        if (role is "Manager") return await User.CanSeeEntityAsync(_db, "maintenance", m.Id);
         return false;
     }
 }

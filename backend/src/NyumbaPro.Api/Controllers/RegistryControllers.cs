@@ -86,6 +86,8 @@ public class GuarantorsController : ControllerBase
     public async Task<ActionResult> Create(Guid tenantRecordId, GuarantorUpsert dto)
     {
         if (!await _db.Tenants.AnyAsync(t => t.Id == tenantRecordId)) return NotFound(new { error = "Tenant not found." });
+        // Manager scope on writes too: lists were scoped, creates were not.
+        if (!await User.CanSeeTenantAsync(_db, tenantRecordId)) return NotFound(new { error = "Tenant not found." });
         var g = new Guarantor { TenantRecordId = tenantRecordId, FullName = dto.FullName.Trim(), Phone = dto.Phone.Trim(), NationalId = dto.NationalId, EmployerName = dto.EmployerName };
         _db.Guarantors.Add(g); await _db.SaveChangesAsync();
         return Ok(new { id = g.Id, message = $"Guarantor {g.FullName} added." });
@@ -140,6 +142,7 @@ public class InspectionsController : ControllerBase
     {
         var unit = await _db.Units.FirstOrDefaultAsync(u => u.Id == dto.UnitId);
         if (unit is null) return NotFound(new { error = "Unit not found." });
+        if (!await User.CanSeeEntityAsync(_db, "unit", dto.UnitId)) return NotFound(new { error = "Unit not found." });
         var i = new Inspection { UnitId = dto.UnitId, PropertyId = unit.PropertyId, Type = dto.Type, ScheduledFor = dto.ScheduledFor };
         _db.Inspections.Add(i); await _db.SaveChangesAsync();
         return Ok(new { id = i.Id, message = "Inspection scheduled." });
@@ -173,7 +176,10 @@ public class KeyRegisterController : ControllerBase
     public async Task<object> List()
     {
         var units = await _db.Units.ToDictionaryAsync(u => u.Id, u => u.UnitNumber);
-        var items = await _db.KeyRegisters.OrderByDescending(k => k.IssuedAt).Take(80).ToListAsync();
+        var scopedUnits = await User.ScopedUnitIdsAsync(_db);
+        var q = _db.KeyRegisters.AsQueryable();
+        if (scopedUnits is not null) q = q.Where(k => scopedUnits.Contains(k.UnitId));
+        var items = await q.OrderByDescending(k => k.IssuedAt).Take(80).ToListAsync();
         return new { items = items.Select(k => new { k.Id, unitNumber = units.GetValueOrDefault(k.UnitId, "—"), k.KeyLabel, k.HolderName, k.Status, k.IssuedAt, k.ReturnedAt }) };
     }
 
@@ -183,6 +189,7 @@ public class KeyRegisterController : ControllerBase
     public async Task<ActionResult> Issue(IssueKey dto)
     {
         if (!await _db.Units.AnyAsync(u => u.Id == dto.UnitId)) return NotFound(new { error = "Unit not found." });
+        if (!await User.CanSeeEntityAsync(_db, "unit", dto.UnitId)) return NotFound(new { error = "Unit not found." });
         var k = new KeyRegister { UnitId = dto.UnitId, KeyLabel = dto.KeyLabel.Trim(), HolderName = dto.HolderName.Trim() };
         _db.KeyRegisters.Add(k); await _db.SaveChangesAsync();
         return Ok(new { id = k.Id, message = $"Key '{k.KeyLabel}' issued to {k.HolderName}." });
