@@ -49,13 +49,24 @@ internal static class BillingMath
         return d;
     }
 
+    /// <summary>
+    /// Does this payment count as money received? Only once a human or the matcher has
+    /// confirmed it (IsMatched) and it hasn't been reversed. Pending / needs-review money
+    /// (an "Unknown sender" bank transfer) used to clear balances, stop penalties and be
+    /// paid out to owners before anyone knew whose it was.
+    /// </summary>
+    internal static bool Counts(Payment p) => p.IsMatched && !p.IsReversed;
+
     internal static Dictionary<Guid, Alloc> Allocate(List<Invoice> invoices, List<Payment> payments, IReadOnlyDictionary<Guid, decimal>? credits = null)
     {
         var result = invoices.ToDictionary(i => i.Id, i => new Alloc { Credit = credits?.GetValueOrDefault(i.Id) ?? 0 });
+        // One pass over payments, grouped by tenant. This used to rescan EVERY payment
+        // once per tenant (tenants x payments), which grows quadratically with a company.
+        var byTenant = payments.Where(Counts).ToLookup(p => p.TenantRecordId);
 
         foreach (var group in invoices.GroupBy(i => i.TenantRecordId))
         {
-            var pool = payments.Where(p => p.TenantRecordId == group.Key && !p.IsReversed).Sum(p => p.Amount);
+            var pool = byTenant[group.Key].Sum(p => p.Amount);
             foreach (var inv in group.OrderBy(i => i.Period).ThenBy(i => i.IssuedAt))
             {
                 if (pool <= 0) break;
@@ -92,7 +103,7 @@ internal static class BillingMath
     internal static List<Slice> SplitPayments(List<Invoice> invoices, List<Payment> payments, IReadOnlyDictionary<Guid, decimal>? credits = null)
     {
         var slices = new List<Slice>();
-        foreach (var tenantPays in payments.Where(p => !p.IsReversed).GroupBy(p => p.TenantRecordId))
+        foreach (var tenantPays in payments.Where(Counts).GroupBy(p => p.TenantRecordId))
         {
             // Remaining collectible per invoice line-type, oldest invoice first.
             var buckets = new List<(Invoice Inv, string Type, decimal Left)>();
@@ -144,7 +155,7 @@ internal static class BillingMath
         tids.AddRange(await db.Invoices.Where(i => unitIds.Contains(i.UnitId)).Select(i => i.TenantRecordId).Distinct().ToListAsync());
         tids = tids.Distinct().ToList();
         var invoices = await db.Invoices.Include(i => i.Lines).Where(i => tids.Contains(i.TenantRecordId)).ToListAsync();
-        var payments = await db.Payments.Where(p => !p.IsReversed && tids.Contains(p.TenantRecordId)).ToListAsync();
+        var payments = await db.Payments.Where(p => p.IsMatched && !p.IsReversed && tids.Contains(p.TenantRecordId)).ToListAsync();
         var inWindow = payments.Where(p => p.PaidAt >= from && p.PaidAt < to).Select(p => p.Id).ToHashSet();
         var mine = SplitPayments(invoices, payments, await CreditsAsync(db))
             .Where(x => inWindow.Contains(x.PaymentId) && x.UnitId is Guid u && unitIds.Contains(u)).ToList();
@@ -342,7 +353,7 @@ public class AutomationController : ControllerBase
                 var phone = phones.GetValueOrDefault(t.Key, "");
                 if (level is 1 or 2 && phone.Length > 0)
                 {
-                    await _msg.SmsAsync(phone, Msg.Escalation(worst.inv.TenantName, worst.inv.UnitNumber, total, level),
+                    _msg.QueueSms(phone, Msg.Escalation(worst.inv.TenantName, worst.inv.UnitNumber, total, level),
                         "Escalation", $"Escalation L{level}", "Tenant", t.Key);
                     reminders++;
                 }
@@ -385,7 +396,7 @@ public class AutomationController : ControllerBase
     public async Task<ActionResult> PersistAllocations()
     {
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
-        var payments = await _db.Payments.Where(pm => !pm.IsReversed).OrderBy(pm => pm.PaidAt).ToListAsync();
+        var payments = await _db.Payments.Where(pm => pm.IsMatched && !pm.IsReversed).OrderBy(pm => pm.PaidAt).ToListAsync();
 
         _db.PaymentAllocations.RemoveRange(_db.PaymentAllocations);
         // The SAME split the statements, owner money and MRI use — credit notes and
@@ -686,7 +697,7 @@ public class ExportController : ControllerBase
         if (!await User.CanSeeTenantAsync(_db, tenantId)) return NotFound(new { error = "Tenant not found." });
 
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
-        var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
+        var payments = await _db.Payments.Where(p => p.IsMatched && !p.IsReversed).ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var own = invoices.Where(i => i.TenantRecordId == tenantId).OrderBy(i => i.Period).ToList();
         var ownPays = payments.Where(p => p.TenantRecordId == tenantId).OrderBy(p => p.PaidAt).ToList();
@@ -764,7 +775,7 @@ public class InvoicesController : ControllerBase
         // old unpaid month looked paid and a paid recent month looked overpaid.
         var tids = all.Select(i => i.TenantRecordId).Distinct().ToList();
         var history = await _db.Invoices.Include(i => i.Lines).Where(i => tids.Contains(i.TenantRecordId)).ToListAsync();
-        var payments = await _db.Payments.Where(p => !p.IsReversed && tids.Contains(p.TenantRecordId)).ToListAsync();
+        var payments = await _db.Payments.Where(p => p.IsMatched && !p.IsReversed && tids.Contains(p.TenantRecordId)).ToListAsync();
         var alloc = BillingMath.Allocate(history, payments, await BillingMath.CreditsAsync(_db));
         var items = all.Select(i => new
         {
@@ -829,15 +840,19 @@ public class WaterReadingsController : ControllerBase
         var period = Eat.Period;
         var rate = (await _db.CompanySettings.FirstOrDefaultAsync())?.WaterRatePerUnitKes ?? 150;
         int saved = 0; var skipped = new List<string>();
+        // A Manager records water only in their own buildings: a reading becomes a charge
+        // on that tenant's next invoice.
+        var scope = User.ScopedPropertyIds();
+        var units = _db.Units.Where(u => scope == null || scope.Contains(u.PropertyId));
         foreach (var item in dto.Items)
         {
             // CSV rows carry unit numbers; the app's grid carries ids — accept either.
             Unit? unit;
-            if (item.UnitId is Guid uid) unit = await _db.Units.FirstOrDefaultAsync(u => u.Id == uid);
+            if (item.UnitId is Guid uid) unit = await units.FirstOrDefaultAsync(u => u.Id == uid);
             else
             {
                 var num = (item.UnitNumber ?? "").Trim();
-                var hits = await _db.Units.Where(u => u.UnitNumber == num).Take(2).ToListAsync();
+                var hits = await units.Where(u => u.UnitNumber == num).Take(2).ToListAsync();
                 if (hits.Count > 1) { skipped.Add($"{num} (exists in more than one property — use the readings grid)"); continue; }
                 unit = hits.FirstOrDefault();
             }
@@ -871,6 +886,7 @@ public class WaterReadingsController : ControllerBase
     {
         var unit = await _db.Units.FirstOrDefaultAsync(u => u.Id == dto.UnitId);
         if (unit is null) return NotFound(new { error = "Unit not found." });
+        if (!await User.CanSeeEntityAsync(_db, "unit", dto.UnitId)) return NotFound(new { error = "Unit not found." });
         var period = Eat.Period;
         if (await _db.WaterReadings.AnyAsync(r => r.UnitId == dto.UnitId && r.Period == period))
             return Conflict(new { error = $"A reading for {unit.UnitNumber} · {period} already exists." });

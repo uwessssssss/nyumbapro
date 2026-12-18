@@ -57,6 +57,13 @@ public class LedgerController : ControllerBase
     /// <summary>Creates any missing system accounts. Safe to call repeatedly and concurrently.</summary>
     private async Task<Dictionary<string, LedgerAccount>> EnsureChartAsync()
     {
+        // Fast path: once a company's chart exists (every request after the first),
+        // no lock at all. The lock is static, so it used to queue every ledger report
+        // of EVERY company on the server behind each other.
+        var existing = await _db.LedgerAccounts.ToListAsync();
+        if (Chart.All(c => existing.Any(a => a.Code == c.Code)))
+            return existing.GroupBy(a => a.Code).ToDictionary(g => g.Key, g => g.First());
+
         await ChartLock.WaitAsync();
         try
         {
@@ -109,20 +116,26 @@ public class LedgerController : ControllerBase
     public async Task<object> Accounts()
     {
         var accs = await EnsureChartAsync();
-        var lines = await _db.JournalLines.ToListAsync();
+        var sums = await SumsByAccountAsync(_db.JournalLines);
         return new
         {
             items = accs.Values.OrderBy(a => a.Code).Select(a =>
             {
-                var mine = lines.Where(l => l.AccountId == a.Id).ToList();
-                var dr = mine.Sum(l => l.Debit);
-                var cr = mine.Sum(l => l.Credit);
+                var (dr, cr, n) = sums.GetValueOrDefault(a.Id);
                 // Assets/expenses are debit-natured; the rest are credit-natured.
                 var natural = a.Type is AccountType.Asset or AccountType.Expense ? dr - cr : cr - dr;
-                return new { a.Id, a.Code, a.Name, type = a.Type.ToString(), a.IsSystem, debits = dr, credits = cr, balanceKes = natural, entries = mine.Count };
+                return new { a.Id, a.Code, a.Name, type = a.Type.ToString(), a.IsSystem, debits = dr, credits = cr, balanceKes = natural, entries = n };
             }),
         };
     }
+
+    /// <summary>Debits, credits and line count per account, summed by the database.
+    /// The reports used to load every journal line the company ever posted into memory.</summary>
+    private static async Task<Dictionary<Guid, (decimal Dr, decimal Cr, int N)>> SumsByAccountAsync(IQueryable<JournalLine> q) =>
+        (await q.GroupBy(l => l.AccountId)
+            .Select(g => new { g.Key, Dr = g.Sum(l => l.Debit), Cr = g.Sum(l => l.Credit), N = g.Count() })
+            .ToListAsync())
+        .ToDictionary(x => x.Key, x => (x.Dr, x.Cr, x.N));
 
     // ── rebuild: derive the ledger from the documents we already hold ─────
 
@@ -298,7 +311,7 @@ public class LedgerController : ControllerBase
         //     bank, so they must NOT post — otherwise the ledger's cash overstates
         //     reality and stops reconciling with the dashboard's collected figure,
         //     which (correctly) excludes reversals.
-        foreach (var p in await _db.Payments.Where(p => !p.IsReversed).ToListAsync())
+        foreach (var p in await _db.Payments.Where(p => p.IsMatched && !p.IsReversed).ToListAsync())
         {
             if (p.Amount <= 0) continue;
             // The exact unit — by number, another building's "B-204" took the property/owner tag.
@@ -526,12 +539,12 @@ public class LedgerController : ControllerBase
 
         var q = _db.JournalLines.AsQueryable();
         if (cutoff is DateTime c) q = q.Where(l => l.Entry!.EntryDate < c);
-        var lines = await q.ToListAsync();
+        var sums = await SumsByAccountAsync(q);
 
         var rows = accs.Values.OrderBy(a => a.Code).Select(a =>
         {
-            var mine = lines.Where(l => l.AccountId == a.Id).ToList();
-            return new { a.Code, a.Name, type = a.Type.ToString(), debits = mine.Sum(l => l.Debit), credits = mine.Sum(l => l.Credit) };
+            var (dr, cr, _) = sums.GetValueOrDefault(a.Id);
+            return new { a.Code, a.Name, type = a.Type.ToString(), debits = dr, credits = cr };
         }).Where(r => r.debits != 0 || r.credits != 0).ToList();
 
         var td = rows.Sum(r => r.debits); var tc = rows.Sum(r => r.credits);
@@ -624,22 +637,17 @@ public class LedgerController : ControllerBase
     {
         var t = asOf ?? DateTime.UtcNow;
         var accs = await EnsureChartAsync();
-        var entries = await _db.JournalEntries.Include(e => e.Lines).Where(e => e.EntryDate <= t).ToListAsync();
-        var lines = entries.SelectMany(e => e.Lines).ToList();
+        var sums = await SumsByAccountAsync(_db.JournalLines.Where(l => l.Entry!.EntryDate <= t));
+        decimal Amt(LedgerAccount a, AccountType type)
+        {
+            var (dr, cr, _) = sums.GetValueOrDefault(a.Id);
+            return type is AccountType.Asset ? dr - cr : cr - dr;
+        }
 
         List<AccRow> Section(AccountType type) => accs.Values.Where(a => a.Type == type).OrderBy(a => a.Code)
-            .Select(a =>
-            {
-                var mine = lines.Where(l => l.AccountId == a.Id).ToList();
-                var amt = type is AccountType.Asset ? mine.Sum(l => l.Debit) - mine.Sum(l => l.Credit)
-                                                    : mine.Sum(l => l.Credit) - mine.Sum(l => l.Debit);
-                return new AccRow(a.Code, a.Name, amt);
-            }).Where(r => r.AmountKes != 0).ToList();
+            .Select(a => new AccRow(a.Code, a.Name, Amt(a, type))).Where(r => r.AmountKes != 0).ToList();
 
-        decimal Sum(AccountType type) => accs.Values.Where(a => a.Type == type)
-            .Sum(a => { var m = lines.Where(l => l.AccountId == a.Id).ToList();
-                        return type is AccountType.Asset ? m.Sum(l => l.Debit) - m.Sum(l => l.Credit)
-                                                         : m.Sum(l => l.Credit) - m.Sum(l => l.Debit); });
+        decimal Sum(AccountType type) => accs.Values.Where(a => a.Type == type).Sum(a => Amt(a, type));
 
         var assets = Sum(AccountType.Asset);
         var liabilities = Sum(AccountType.Liability);

@@ -71,7 +71,7 @@ public class TenantsController : ControllerBase
     private async Task<Dictionary<Guid, decimal>> BalancesAsync(HashSet<Guid> ids, List<Guid>? scope)
     {
         var invoices = await _db.Invoices.Include(i => i.Lines).Where(i => ids.Contains(i.TenantRecordId)).ToListAsync();
-        var payments = await _db.Payments.Where(p => !p.IsReversed && ids.Contains(p.TenantRecordId)).ToListAsync();
+        var payments = await _db.Payments.Where(p => p.IsMatched && !p.IsReversed && ids.Contains(p.TenantRecordId)).ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var owed = invoices
             .Where(i => ids.Contains(i.TenantRecordId) && (scope == null || scope.Contains(i.PropertyId)))
@@ -277,6 +277,9 @@ public class OwnersController : ControllerBase
     [HttpPut("{id:guid}")]
     public async Task<ActionResult> Update(Guid id, OwnerUpsert dto)
     {
+        // A Manager may edit only owners of units in their buildings: an owner's phone
+        // and email are where payout statements go.
+        if (!await User.CanSeeEntityAsync(_db, "owner", id)) return NotFound(new { error = "Owner not found." });
         var o = await _db.Owners.FirstOrDefaultAsync(x => x.Id == id);
         if (o is null) return NotFound(new { error = "Owner not found." });
         o.FullName = dto.FullName.Trim(); o.Phone = dto.Phone?.Trim() ?? ""; o.Email = dto.Email?.Trim();
@@ -289,6 +292,7 @@ public class OwnersController : ControllerBase
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<DeleteResult>> Delete(Guid id)
     {
+        if (!await User.CanSeeEntityAsync(_db, "owner", id)) return NotFound(new { error = "Owner not found." });
         var o = await _db.Owners.Include(x => x.Units).FirstOrDefaultAsync(x => x.Id == id);
         if (o is null) return NotFound(new { error = "Owner not found." });
         if (o.Units.Count > 0) return Conflict(new DeleteResult(false, $"This owner has {o.Units.Count} unit(s) assigned."));

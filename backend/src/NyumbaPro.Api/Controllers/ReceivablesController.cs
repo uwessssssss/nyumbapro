@@ -49,7 +49,7 @@ public class ReceivablesController : ControllerBase
             .Where(i => propertyId == null || i.PropertyId == propertyId)
             .Where(i => i.IssuedAt <= at)
             .ToListAsync();
-        var payments = await _db.Payments.Where(p => !p.IsReversed && p.PaidAt <= at).ToListAsync();
+        var payments = await _db.Payments.Where(p => p.IsMatched && !p.IsReversed && p.PaidAt <= at).ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
 
         // Group each tenant's UNPAID invoices, bucketing every balance by that
@@ -122,7 +122,7 @@ public class ReceivablesController : ControllerBase
 
         var invoices = await _db.Invoices.Include(i => i.Lines)
             .Where(i => scope == null || scope.Contains(i.PropertyId)).ToListAsync();
-        var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
+        var payments = await _db.Payments.Where(p => p.IsMatched && !p.IsReversed).ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var balByUnit = invoices
             .GroupBy(i => i.UnitNumber)
@@ -193,7 +193,7 @@ public class ReceivablesController : ControllerBase
         var company = string.IsNullOrWhiteSpace(settings?.CompanyName) ? "your property manager" : settings!.CompanyName;
 
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
-        var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
+        var payments = await _db.Payments.Where(p => p.IsMatched && !p.IsReversed).ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
 
         var tenants = await _db.Tenants.Where(t => dto.TenantIds.Contains(t.Id)).ToListAsync();
@@ -223,15 +223,15 @@ public class ReceivablesController : ControllerBase
                               .Replace("{balance}", $"KES {balance:N0}")
                               .Replace("{company}", company);
 
-            var m = await _msg.SmsAsync(t.Phone, body, "ArrearsReminder",
+            var m = _msg.QueueSms(t.Phone, body, "ArrearsReminder",
                 context: $"{unit} · KES {balance:N0}", relatedKind: "Tenant", relatedId: t.Id);
-            if (m.Status is "Sent" or "Simulated") sent++;
+            if (m.Status is "Queued") sent++;
             else failures.Add(t.FullName);
         }
 
         await _db.SaveChangesAsync();
 
-        var parts = new List<string> { $"{sent} reminder(s) sent" };
+        var parts = new List<string> { $"{sent} reminder(s) queued to send" };
         if (skippedNoBalance > 0) parts.Add($"{skippedNoBalance} already clear");
         if (skippedNoPhone > 0) parts.Add($"{skippedNoPhone} with no phone on file");
         if (skippedOutOfScope > 0) parts.Add($"{skippedOutOfScope} outside your properties");

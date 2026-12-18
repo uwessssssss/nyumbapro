@@ -16,8 +16,8 @@ public class MoneyMathTests
         foreach (var (t, a) in lines) i.Lines.Add(new InvoiceLine { InvoiceId = i.Id, ChargeType = t, Amount = a });
         return i;
     }
-    static Payment Pay(decimal amt, string when, Guid? unit = null, bool reversed = false) =>
-        new() { TenantRecordId = T1, Amount = amt, PaidAt = DateTime.Parse(when).ToUniversalTime(), IsReversed = reversed, UnitId = unit ?? U1 };
+    static Payment Pay(decimal amt, string when, Guid? unit = null, bool reversed = false, bool matched = true) =>
+        new() { TenantRecordId = T1, Amount = amt, PaidAt = DateTime.Parse(when).ToUniversalTime(), IsReversed = reversed, IsMatched = matched, UnitId = unit ?? U1 };
 
     [Fact]
     public void Allocate_settles_oldest_invoice_first_and_rent_before_water_and_penalty()
@@ -147,6 +147,34 @@ public class MoneyMathTests
         var v = UtcDateTimeConverter.ToUtc(new DateTime(2026, 12, 1, 8, 0, 0, kind));
         Assert.Equal(DateTimeKind.Utc, v.Kind);
         Assert.Equal(8, v.Hour);
+    }
+
+    [Fact]
+    public void Unconfirmed_payments_do_not_settle_invoices_or_count_as_collected()
+    {
+        // An "Unknown sender" bank transfer waiting to be matched is not the tenant's
+        // money yet: it must not clear their balance or be paid out to the owner.
+        var oct = Inv("2026-10", U1, (ChargeTypes.Rent, 10000));
+        var pending = Pay(10000, "2026-10-05", matched: false);
+        var alloc = BillingMath.Allocate(new() { oct }, new() { pending });
+        Assert.Equal(0, alloc[oct.Id].PaidTotal);
+        Assert.Empty(BillingMath.SplitPayments(new() { oct }, new() { pending }));
+
+        var confirmed = Pay(10000, "2026-10-05");
+        Assert.Equal(10000, BillingMath.Allocate(new() { oct }, new() { pending, confirmed })[oct.Id].PaidTotal);
+    }
+
+    [Fact]
+    public void Allocate_keeps_each_tenants_payments_to_that_tenant()
+    {
+        var other = Guid.NewGuid();
+        var mine = Inv("2026-10", U1, (ChargeTypes.Rent, 10000));
+        var theirs = Inv("2026-10", Guid.NewGuid(), (ChargeTypes.Rent, 8000));
+        theirs.TenantRecordId = other;
+        var p = Pay(8000, "2026-10-03"); p.TenantRecordId = other;
+        var alloc = BillingMath.Allocate(new() { mine, theirs }, new() { p, Pay(4000, "2026-10-04") });
+        Assert.Equal(4000, alloc[mine.Id].PaidTotal);
+        Assert.Equal(8000, alloc[theirs.Id].PaidTotal);
     }
 
     [Fact]

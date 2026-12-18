@@ -61,7 +61,7 @@ public class MpesaController : ControllerBase
     {
         var billed = await _db.Invoices.Where(i => i.TenantRecordId == tenantRecordId)
             .SelectMany(i => i.Lines).SumAsync(l => (decimal?)l.Amount) ?? 0;
-        var paid = await _db.Payments.Where(p => p.TenantRecordId == tenantRecordId)
+        var paid = await _db.Payments.Where(p => p.TenantRecordId == tenantRecordId && p.IsMatched && !p.IsReversed)
             .SumAsync(p => (decimal?)p.Amount) ?? 0;
         return Math.Max(0, billed - paid);
     }
@@ -92,6 +92,14 @@ public class MpesaController : ControllerBase
     [HttpPost("c2b-simulate")]
     public async Task<ActionResult> C2bSimulate(SimulateC2b dto)
     {
+        // A simulated payment goes through the real pipeline and lands in the books as
+        // money received. That's a demo tool, not something staff should have on a live
+        // company: off outside Development unless Mpesa:AllowSimulate is set explicitly.
+        var env = HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>();
+        if (!env.IsDevelopment() && !string.Equals(_cfg["Mpesa:AllowSimulate"], "true", StringComparison.OrdinalIgnoreCase))
+            return NotFound(new { error = "Simulated payments are switched off on this server." });
+        if (dto.AmountKes <= 0) return BadRequest(new { error = "Amount must be more than zero." });
+        if (dto.AmountKes > 10_000_000) return BadRequest(new { error = "Amount is too large for a simulated payment." });
         var fake = new C2bPayload(
             // Random, like a real receipt: a per-second stamp collided when two were sent
             // in the same second, and the second payment was dropped as a "retry".
@@ -143,14 +151,21 @@ public class MpesaController : ControllerBase
         if (tenantCtx.TenantId == Guid.Empty)
         {
             var code = dto.BusinessShortCode?.Trim();
-            var owner = string.IsNullOrEmpty(code) ? null : await _db.CompanySettings.IgnoreQueryFilters()
-                .Where(c => c.MpesaPaybill == code || c.MpesaTill == code).Select(c => (Guid?)c.TenantId).FirstOrDefaultAsync();
-            if (owner is null)
+            var owners = string.IsNullOrEmpty(code) ? new List<Guid>() : await _db.CompanySettings.IgnoreQueryFilters()
+                .Where(c => c.MpesaPaybill == code || c.MpesaTill == code).Select(c => c.TenantId).Distinct().Take(2).ToListAsync();
+            if (owners.Count == 0)
             {
                 _log.LogWarning("[C2B] {Trans}: no company uses shortcode {Code} — not ingested", dto.TransID, code);
                 return "UnknownShortCode";
             }
-            tenantCtx.Set(owner.Value);
+            // Never guess between companies: whichever row came first used to get the money.
+            // Settings now refuses a shortcode another company holds; this catches old data.
+            if (owners.Count > 1)
+            {
+                _log.LogError("[C2B] {Trans}: shortcode {Code} is registered to more than one company — not ingested, fix the settings", dto.TransID, code);
+                return "AmbiguousShortCode";
+            }
+            tenantCtx.Set(owners[0]);
         }
 
         // Idempotency. Safaricom re-sends a callback when it doesn't get a timely
@@ -246,7 +261,8 @@ public class MpesaController : ControllerBase
             if (cfg?.SmsReceiptsEnabled != false)
             {
                 var owing = await Outstanding(matched.TenantRecordId);
-                await _msg.SmsAsync(tx.Msisdn,
+                // Queued, not sent here: Safaricom is waiting on this request for its answer.
+                _msg.QueueSms(tx.Msisdn,
                     Msg.Receipt(matched.TenantName, matchedUnit.UnitNumber, tx.Amount, tx.TransId, owing),
                     "Receipt", "C2B receipt", "Payment", matched.Id);
                 await _db.SaveChangesAsync();

@@ -256,7 +256,7 @@ internal static class InvoiceRoom
     {
         var inv = await db.Invoices.Include(i => i.Lines).FirstAsync(i => i.Id == invoiceId);
         var invoices = await db.Invoices.Include(i => i.Lines).Where(i => i.TenantRecordId == inv.TenantRecordId).ToListAsync();
-        var payments = await db.Payments.Where(p => p.TenantRecordId == inv.TenantRecordId && !p.IsReversed).ToListAsync();
+        var payments = await db.Payments.Where(p => p.TenantRecordId == inv.TenantRecordId && p.IsMatched && !p.IsReversed).ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(db));
         var pending = await db.WriteOffs.Where(w => w.InvoiceId == invoiceId && w.Status == "Pending").SumAsync(w => (decimal?)w.Amount) ?? 0;
         return BillingMath.Owed(inv, alloc) - pending;

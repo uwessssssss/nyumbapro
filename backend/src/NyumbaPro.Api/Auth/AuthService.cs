@@ -34,7 +34,28 @@ public class AuthService
 
     public record CompanyChoice(Guid Id, string Name, string Role);
     public record LoginResult(string Token, string Role, string FullName, string Email,
-        bool NeedsCompanySelection = false, List<CompanyChoice>? Companies = null);
+        bool NeedsCompanySelection = false, List<CompanyChoice>? Companies = null, bool CompanySuspended = false);
+
+    /// <summary>Is this company allowed to work? The platform team suspends a company by
+    /// clearing SaasTenant.IsActive; that flag used to be saved and then read nowhere.</summary>
+    public async Task<bool> CompanyActiveAsync(Guid companyId) =>
+        !await _db.SaasTenants.IgnoreQueryFilters().AnyAsync(t => t.Id == companyId && !t.IsActive);
+
+    private LoginResult Suspended(string fullName, string email) => new("", "", fullName, email, CompanySuspended: true);
+
+    /// <summary>Change the signed-in user's own password. Needs the current one.</summary>
+    public async Task<string?> ChangePasswordAsync(Guid loginUserId, string current, string next)
+    {
+        if (string.IsNullOrWhiteSpace(next) || next.Length < 10)
+            return "Use at least 10 characters for the new password.";
+        if (next == current) return "The new password must be different from the current one.";
+        var user = await _db.AppUsers.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Id == loginUserId && u.Status == AppUserStatus.Active);
+        if (user is null || string.IsNullOrEmpty(user.PasswordHash) || !BCrypt.Net.BCrypt.Verify(current, user.PasswordHash))
+            return "Your current password is wrong.";
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(next);
+        await _db.SaveChangesAsync();
+        return null;
+    }
 
     public async Task<LoginResult?> LoginAsync(string email, string password, Guid? companyId = null)
     {
@@ -63,6 +84,7 @@ public class AuthService
                 }
                 var chosen = ucrs.FirstOrDefault(r => r.CompanyTenantId == companyId);
                 if (chosen is null) return null;
+                if (!await CompanyActiveAsync(chosen.CompanyTenantId)) return Suspended(person.FullName, person.Email);
                 _tenant.Set(chosen.CompanyTenantId);
                 user.LastLoginAt = DateTime.UtcNow;
                 await _db.SaveChangesAsync();
@@ -88,6 +110,7 @@ public class AuthService
             }
         }
 
+        if (!await CompanyActiveAsync(user.TenantId)) return Suspended(user.FullName, user.Email);
         user.LastLoginAt = DateTime.UtcNow;
         _tenant.Set(user.TenantId);
         await _db.SaveChangesAsync();

@@ -43,6 +43,7 @@ public class VacanciesController : ControllerBase
     {
         var unit = await _db.Units.FirstOrDefaultAsync(u => u.Id == dto.UnitId);
         if (unit is null) return NotFound(new { error = "Unit not found." });
+        if (!await User.CanSeeEntityAsync(_db, "unit", dto.UnitId)) return NotFound(new { error = "Unit not found." });
         var v = new Vacancy { UnitId = dto.UnitId, PropertyId = unit.PropertyId, AskingRent = dto.AskingRent, AvailableFrom = dto.AvailableFrom };
         _db.Vacancies.Add(v); await _db.SaveChangesAsync();
         return Ok(new { id = v.Id, message = $"Vacancy listed for {unit.UnitNumber}." });
@@ -121,11 +122,15 @@ public class MaintenancePhotosController : ControllerBase
     public MaintenancePhotosController(AppDbContext db) => _db = db;
 
     [HttpGet]
-    public async Task<object> List(Guid requestId) => new
+    public async Task<object> List(Guid requestId)
     {
-        items = await _db.MaintenancePhotos.Where(p => p.MaintenanceRequestId == requestId)
-            .Select(p => new { p.Id, p.PhotoUrl, p.Stage, p.UploadedAt }).ToListAsync(),
-    };
+        if (!await User.CanSeeEntityAsync(_db, "maintenance", requestId)) return new { items = Array.Empty<object>() };
+        return new
+        {
+            items = await _db.MaintenancePhotos.Where(p => p.MaintenanceRequestId == requestId)
+                .Select(p => new { p.Id, p.PhotoUrl, p.Stage, p.UploadedAt }).ToListAsync(),
+        };
+    }
 
     public record PhotoUpsert(string PhotoUrl, string Stage);
 
@@ -133,6 +138,7 @@ public class MaintenancePhotosController : ControllerBase
     public async Task<ActionResult> Add(Guid requestId, PhotoUpsert dto)
     {
         if (!await _db.MaintenanceRequests.AnyAsync(m => m.Id == requestId)) return NotFound(new { error = "Request not found." });
+        if (!await User.CanSeeEntityAsync(_db, "maintenance", requestId)) return NotFound(new { error = "Request not found." });
         var ph = new MaintenancePhoto { MaintenanceRequestId = requestId, PhotoUrl = dto.PhotoUrl.Trim(), Stage = dto.Stage };
         _db.MaintenancePhotos.Add(ph); await _db.SaveChangesAsync();
         return Ok(new { id = ph.Id, message = "Photo added." });

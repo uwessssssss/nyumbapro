@@ -41,7 +41,7 @@ public class ScoringController : ControllerBase
     public async Task<object> Get(string? search)
     {
         var (invoices, unitNos) = await ScopedInvoices();
-        var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
+        var payments = await _db.Payments.Where(p => p.IsMatched && !p.IsReversed).ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var now = DateTime.UtcNow;
 
@@ -80,7 +80,10 @@ public class ScoringController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var phones = await _db.Tenants.ToDictionaryAsync(t => t.FullName, t => t.Phone);
+            // Two tenants can share a name ("Grace Wanjiku"): a dictionary keyed on the
+            // name threw on the duplicate and the search returned a 500. Keep every phone.
+            var phones = (await _db.Tenants.Select(t => new { t.FullName, t.Phone }).ToListAsync())
+                .GroupBy(t => t.FullName).ToDictionary(g => g.Key, g => string.Join(" ", g.Select(t => t.Phone)));
             var s = search.Trim().ToLowerInvariant();
             rows = rows.Where(r =>
             {
@@ -124,7 +127,7 @@ public class AnalyticsController : ControllerBase
         var now = DateTime.UtcNow;
         var start = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-11);
         var (invoices, unitNos) = await ScopedInvoices();
-        var payQ = _db.Payments.Where(p => !p.IsReversed && p.PaidAt >= start);
+        var payQ = _db.Payments.Where(p => p.IsMatched && !p.IsReversed && p.PaidAt >= start);
         if (unitNos is not null) payQ = payQ.Where(p => p.UnitId != null && unitNos.Contains(p.UnitId.Value));
         var payments = await payQ.ToListAsync();
 
@@ -174,7 +177,7 @@ public class AnalyticsController : ControllerBase
     public async Task<object> TopDefaulters()
     {
         var (invoices, _) = await ScopedInvoices();
-        var payments = await _db.Payments.Where(p => !p.IsReversed).ToListAsync();
+        var payments = await _db.Payments.Where(p => p.IsMatched && !p.IsReversed).ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var now = DateTime.UtcNow;
 
@@ -198,7 +201,7 @@ public class AnalyticsController : ControllerBase
     public async Task<object> PaymentMethods()
     {
         var scope = User.ScopedPropertyIds();
-        var payQ = _db.Payments.Where(p => !p.IsReversed);
+        var payQ = _db.Payments.Where(p => p.IsMatched && !p.IsReversed);
         if (scope is not null)
         {
             var unitNos = await _db.Units.Where(u => scope.Contains(u.PropertyId)).Select(u => u.Id).ToListAsync();

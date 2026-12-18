@@ -61,7 +61,10 @@ public class MessagesController : ControllerBase
 
     /// <summary>Retry one failed message in place.</summary>
     [HttpPost("{id:guid}/retry")]
-    [Authorize(Roles = Rbac.Staff)]
+    // Admin and Accountant only. A retry re-sends (and pays for) a message to anyone in
+    // the company, and the outbox isn't split by building, so a Manager could resend
+    // messages for buildings that aren't theirs.
+    [Authorize(Roles = Rbac.Finance)]
     public async Task<ActionResult> Retry(Guid id)
     {
         var m = await _db.OutboundMessages.FirstOrDefaultAsync(x => x.Id == id);

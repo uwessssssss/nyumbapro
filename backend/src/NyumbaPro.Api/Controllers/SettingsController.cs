@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using NyumbaPro.Api.Auth;
 using NyumbaPro.Api.Data;
 using NyumbaPro.Api.Entities;
+using NyumbaPro.Api.Tenancy;
 
 namespace NyumbaPro.Api.Controllers;
 
@@ -15,7 +16,8 @@ namespace NyumbaPro.Api.Controllers;
 public class SettingsController : ControllerBase
 {
     private readonly AppDbContext _db;
-    public SettingsController(AppDbContext db) => _db = db;
+    private readonly ITenantContext _tenant;
+    public SettingsController(AppDbContext db, ITenantContext tenant) { _db = db; _tenant = tenant; }
 
     [HttpGet]
     public async Task<object> Get()
@@ -49,6 +51,23 @@ public class SettingsController : ControllerBase
         if (dto.PenaltyType is not ("Percent" or "Fixed")) return BadRequest(new { error = "Penalty type must be Percent or Fixed." });
         if (dto.PenaltyValue < 0) return BadRequest(new { error = "Penalty value can't be negative." });
 
+        // A Paybill or Till routes real money: the M-Pesa callback finds the company by
+        // the shortcode Safaricom says was paid. If two companies could save the same
+        // number, which one receives the payment would depend on database row order.
+        var paybill = string.IsNullOrWhiteSpace(dto.MpesaPaybill) ? null : dto.MpesaPaybill.Trim();
+        var till = string.IsNullOrWhiteSpace(dto.MpesaTill) ? null : dto.MpesaTill.Trim();
+        if (paybill is not null && paybill == till)
+            return BadRequest(new { error = "The Paybill and the Till can't be the same number." });
+        var codes = new[] { paybill, till }.Where(x => x is not null).ToList();
+        if (codes.Count > 0)
+        {
+            var me = _tenant.TenantId;
+            var taken = await _db.CompanySettings.IgnoreQueryFilters()
+                .AnyAsync(o => o.TenantId != me && (codes.Contains(o.MpesaPaybill) || codes.Contains(o.MpesaTill)));
+            if (taken)
+                return Conflict(new { error = "That M-Pesa Paybill or Till number is already registered to another company. If it's yours, contact NyumbaPro support to have it verified." });
+        }
+
         var c = await _db.CompanySettings.FirstOrDefaultAsync();
         if (c is null) { c = new CompanySettings(); _db.CompanySettings.Add(c); }
         c.CompanyName = dto.CompanyName.Trim();
@@ -57,7 +76,7 @@ public class SettingsController : ControllerBase
         c.PenaltyType = dto.PenaltyType;
         c.PenaltyValue = dto.PenaltyValue;
         c.VatRatePct = dto.VatRatePct;
-        c.MpesaPaybill = dto.MpesaPaybill?.Trim();
+        c.MpesaPaybill = paybill;
         c.WhatsAppNumber = dto.WhatsAppNumber?.Trim();
         c.WaterRatePerUnitKes = dto.WaterRatePerUnitKes;
         // Africa's Talking rejects sender IDs over 11 chars — fail here, not at send time.
@@ -67,7 +86,7 @@ public class SettingsController : ControllerBase
         c.SmsSenderId = string.IsNullOrWhiteSpace(sender) ? null : sender.ToUpper();
         c.EmailFrom = string.IsNullOrWhiteSpace(dto.EmailFrom) ? null : dto.EmailFrom.Trim();
         c.SmsReceiptsEnabled = dto.SmsReceiptsEnabled;
-        c.MpesaTill = string.IsNullOrWhiteSpace(dto.MpesaTill) ? null : dto.MpesaTill.Trim();
+        c.MpesaTill = till;
         c.CashOfficeNote = string.IsNullOrWhiteSpace(dto.CashOfficeNote) ? null : dto.CashOfficeNote.Trim();
         await _db.SaveChangesAsync();
         return Ok(new { message = "Settings saved — the billing engine uses these from the next run." });

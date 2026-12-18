@@ -448,6 +448,10 @@ namespace NyumbaPro.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("MpesaPaybill");
+
+                    b.HasIndex("MpesaTill");
+
                     b.ToTable("CompanySettings");
                 });
 
@@ -726,6 +730,8 @@ namespace NyumbaPro.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId", "IncurredAt");
+
                     b.ToTable("Expenses");
                 });
 
@@ -881,6 +887,10 @@ namespace NyumbaPro.Api.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("TenantId", "IssuedAt");
+
+                    b.HasIndex("TenantId", "Period");
+
                     b.HasIndex("UnitId", "Period")
                         .IsUnique();
 
@@ -953,6 +963,8 @@ namespace NyumbaPro.Api.Data.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "EntryDate");
 
                     b.ToTable("JournalEntries");
                 });
@@ -1147,6 +1159,8 @@ namespace NyumbaPro.Api.Data.Migrations
                     b.HasIndex("LeaseTenantId");
 
                     b.HasIndex("UnitId");
+
+                    b.HasIndex("TenantId", "IsActive");
 
                     b.ToTable("Leases");
                 });
@@ -1344,6 +1358,8 @@ namespace NyumbaPro.Api.Data.Migrations
 
                     b.HasIndex("UnitId");
 
+                    b.HasIndex("TenantId", "Status");
+
                     b.ToTable("MaintenanceRequests");
                 });
 
@@ -1488,6 +1504,9 @@ namespace NyumbaPro.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("PropertyIds")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -1586,6 +1605,8 @@ namespace NyumbaPro.Api.Data.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "CreatedAt");
 
                     b.ToTable("OutboundMessages");
                 });
@@ -1747,6 +1768,10 @@ namespace NyumbaPro.Api.Data.Migrations
                     b.HasIndex("TenantRecordId");
 
                     b.HasIndex("UnitId");
+
+                    b.HasIndex("TenantId", "PaidAt");
+
+                    b.HasIndex("TenantId", "IsMatched", "IsReversed");
 
                     b.ToTable("Payments");
                 });
@@ -2109,6 +2134,8 @@ namespace NyumbaPro.Api.Data.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
 
                     b.ToTable("Tenants");
                 });

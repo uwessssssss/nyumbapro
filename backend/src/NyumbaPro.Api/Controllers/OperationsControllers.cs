@@ -184,7 +184,7 @@ public class LeasesController : ControllerBase
         if (l is null) return NotFound(new { error = "Lease not found." });
         var deposits = await _db.Deposits.Where(d => d.LeaseId == id && d.Status == "Held").ToListAsync();
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
-        var payments = await _db.Payments.Where(pmt => !pmt.IsReversed).ToListAsync();
+        var payments = await _db.Payments.Where(pmt => pmt.IsMatched && !pmt.IsReversed).ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var outstanding = invoices.Where(i => i.TenantRecordId == l.LeaseTenantId)
             .Sum(i => Math.Max(0, BillingMath.Owed(i, alloc)));
@@ -211,7 +211,7 @@ public class LeasesController : ControllerBase
 
         var deposits = await _db.Deposits.Where(d => d.LeaseId == id && d.Status == "Held").ToListAsync();
         var invoices = await _db.Invoices.Include(i => i.Lines).ToListAsync();
-        var payments = await _db.Payments.Where(pmt => !pmt.IsReversed).ToListAsync();
+        var payments = await _db.Payments.Where(pmt => pmt.IsMatched && !pmt.IsReversed).ToListAsync();
         var alloc = BillingMath.Allocate(invoices, payments, await BillingMath.CreditsAsync(_db));
         var outstanding = invoices.Where(i => i.TenantRecordId == l.LeaseTenantId)
             .Sum(i => Math.Max(0, BillingMath.Owed(i, alloc)));
@@ -436,7 +436,7 @@ public class DashboardController : ControllerBase
         var monthStart = Eat.MonthStartUtc;
         var units = await _db.Units.CountAsync();
         var occupied = await _db.Units.CountAsync(u => u.Leases.Any(l => l.IsActive));
-        var collected = await _db.Payments.Where(p => !p.IsReversed && p.PaidAt >= monthStart).SumAsync(p => (decimal?)p.Amount) ?? 0;
+        var collected = await _db.Payments.Where(p => p.IsMatched && !p.IsReversed && p.PaidAt >= monthStart).SumAsync(p => (decimal?)p.Amount) ?? 0;
         return new
         {
             properties = await _db.Properties.CountAsync(),
@@ -488,7 +488,7 @@ public class DashboardController : ControllerBase
         var vacancyLoss = board.Where(b => !b.occupied).Sum(b => b.rentKes);
         var scopedUnitIds = await User.ScopedUnitIdsAsync(_db);
         var scopedTenantIds = await User.ScopedTenantIdsAsync(_db);
-        var payQ = _db.Payments.Where(p => !p.IsReversed);
+        var payQ = _db.Payments.Where(p => p.IsMatched && !p.IsReversed);
         if (scopedUnitIds is not null) payQ = payQ.Where(p => p.UnitId != null && scopedUnitIds.Contains(p.UnitId.Value));
         var collected = await payQ.Where(p => p.PaidAt >= monthStart).SumAsync(p => (decimal?)p.Amount) ?? 0;
         var unmatched = scopedUnitIds is null
@@ -720,9 +720,15 @@ public class TenantPortalController : ControllerBase
     [HttpGet("notices")]
     public async Task<object> Notices()
     {
-        var items = await _db.Notices.OrderByDescending(n => n.CreatedAt).Take(5)
-            .Select(n => new { n.Id, n.Title, n.Body, n.PostedBy, n.CreatedAt })
+        // Company-wide notices, plus those for the building the resident lives in.
+        var tid = RecordId;
+        var props = tid is null ? new List<string>() : (await _db.Leases.Where(l => l.LeaseTenantId == tid && l.IsActive)
+            .Select(l => l.Unit!.PropertyId).Distinct().ToListAsync()).Select(p => p.ToString()).ToList();
+        var notices = await _db.Notices.OrderByDescending(n => n.CreatedAt).Take(50)
+            .Select(n => new { n.Id, n.Title, n.Body, n.PostedBy, n.CreatedAt, n.PropertyIds })
             .ToListAsync();
+        var items = notices.Where(n => n.PropertyIds == null || n.PropertyIds.Split(',').Any(props.Contains)).Take(5)
+            .Select(n => new { n.Id, n.Title, n.Body, n.PostedBy, n.CreatedAt });
         return new { items };
     }
 
@@ -951,7 +957,7 @@ public class AccountingController : ControllerBase
         var monthStart = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
 
         var monthPayments = await _db.Payments.Where(p => p.PaidAt >= monthStart).ToListAsync();
-        var collected = monthPayments.Where(p => !p.IsReversed).Sum(p => p.Amount);
+        var collected = monthPayments.Where(p => p.IsMatched && !p.IsReversed).Sum(p => p.Amount);
         var reversed = monthPayments.Where(p => p.IsReversed).Sum(p => p.Amount);
         var unmatched = await _db.Payments.CountAsync(p => !p.IsMatched && !p.IsReversed);
         var postedExpenses = await _db.Expenses.Where(e => e.Status != "Draft").SumAsync(e => (decimal?)e.Amount) ?? 0;
@@ -996,7 +1002,7 @@ public class AccountingController : ControllerBase
     {
         var now = DateTime.UtcNow;
         var start = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-5);
-        var payments = await _db.Payments.Where(p => !p.IsReversed && p.PaidAt >= start).ToListAsync();
+        var payments = await _db.Payments.Where(p => p.IsMatched && !p.IsReversed && p.PaidAt >= start).ToListAsync();
 
         var months = Enumerable.Range(0, 6).Select(i =>
         {
@@ -1016,7 +1022,7 @@ public class AccountingController : ControllerBase
             .Select(l => new { l.LeaseTenantId, l.RentAmount, l.StartDate, TenantName = l.Tenant!.FullName, Unit = l.Unit!.UnitNumber })
             .ToListAsync();
 
-        var paidByTenant = (await _db.Payments.Where(p => !p.IsReversed).ToListAsync())
+        var paidByTenant = (await _db.Payments.Where(p => p.IsMatched && !p.IsReversed).ToListAsync())
             .GroupBy(p => p.TenantRecordId)
             .ToDictionary(g => g.Key, g => g.Sum(p => p.Amount));
 
@@ -1656,9 +1662,12 @@ public class NoticesController : ControllerBase
     [HttpGet]
     public async Task<object> List()
     {
-        var items = await _db.Notices.OrderByDescending(n => n.CreatedAt).Take(20)
-            .Select(n => new { n.Id, n.Title, n.Body, n.PostedBy, n.CreatedAt })
+        var scope = User.ScopedPropertyIds()?.Select(p => p.ToString()).ToList();
+        var notices = await _db.Notices.OrderByDescending(n => n.CreatedAt).Take(100)
+            .Select(n => new { n.Id, n.Title, n.Body, n.PostedBy, n.CreatedAt, n.PropertyIds })
             .ToListAsync();
+        var items = notices.Where(n => scope == null || n.PropertyIds == null || n.PropertyIds.Split(',').Any(scope.Contains)).Take(20)
+            .Select(n => new { n.Id, n.Title, n.Body, n.PostedBy, n.CreatedAt });
         return new { items };
     }
 
@@ -1669,14 +1678,21 @@ public class NoticesController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(dto.Title)) return BadRequest(new { error = "A notice needs a title." });
         var postedBy = User.FindFirst("name")?.Value ?? "Management";
-        var n = new Notice { Title = dto.Title.Trim(), Body = dto.Body?.Trim() ?? "", PostedBy = postedBy };
+        // A Manager's notice goes only to their own buildings. It used to be texted to
+        // every resident of the company.
+        var scope = User.ScopedPropertyIds();
+        if (scope is { Count: 0 }) return BadRequest(new { error = "You have no buildings assigned, so there's nobody to send a notice to." });
+        var n = new Notice { Title = dto.Title.Trim(), Body = dto.Body?.Trim() ?? "", PostedBy = postedBy,
+            PropertyIds = scope is null ? null : string.Join(",", scope) };
         _db.Notices.Add(n);
-        // Broadcast to every resident with an active lease — real SMS when configured.
+        // Broadcast to every resident with an active lease in scope — real SMS when configured.
         var residentPhones = await _db.Tenants
-            .Where(t => t.Leases.Any(l => l.IsActive)).Select(t => t.Phone).ToListAsync();
-        // A broadcast is real money: one SMS per resident, every time.
+            .Where(t => t.Leases.Any(l => l.IsActive && (scope == null || scope.Contains(l.Unit!.PropertyId))))
+            .Select(t => t.Phone).ToListAsync();
+        // A broadcast is real money: one SMS per resident, every time. Queued, and sent
+        // by the outbox worker, so the request returns at once however many residents.
         foreach (var ph in residentPhones)
-            await _msg.SmsAsync(ph, $"{n.Title} — {n.Body}", "Notice", "Notice broadcast", "Notice", n.Id);
+            _msg.QueueSms(ph, $"{n.Title} — {n.Body}", "Notice", "Notice broadcast", "Notice", n.Id);
         await _db.SaveChangesAsync();
         return Ok(new { id = n.Id, message = "Notice posted — residents see it in their portal." });
     }
@@ -1686,6 +1702,10 @@ public class NoticesController : ControllerBase
     {
         var n = await _db.Notices.FirstOrDefaultAsync(x => x.Id == id);
         if (n is null) return NotFound(new { error = "Notice not found." });
+        // A Manager may remove only notices for their own buildings, never a company-wide one.
+        var scope = User.ScopedPropertyIds()?.Select(p => p.ToString()).ToHashSet();
+        if (scope is not null && (n.PropertyIds is null || !n.PropertyIds.Split(',').All(scope.Contains)))
+            return NotFound(new { error = "Notice not found." });
         _db.Notices.Remove(n);
         await _db.SaveChangesAsync();
         return Ok(new { message = "Notice removed." });
