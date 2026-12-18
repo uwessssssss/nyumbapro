@@ -1,0 +1,109 @@
+info: NyumbaPro.Api[0]
+      Database: PostgreSQL
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (25ms) [Parameters=[p0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT to_regclass(@p0) IS NOT NULL AS "Value"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[p0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT to_regclass(@p0) IS NOT NULL AS "Value"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND
+                c.relname='__EFMigrationsHistory'
+      )
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT "MigrationId", "ProductVersion"
+      FROM "__EFMigrationsHistory"
+      ORDER BY "MigrationId";
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND
+                c.relname='__EFMigrationsHistory'
+      )
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT "MigrationId", "ProductVersion"
+      FROM "__EFMigrationsHistory"
+      ORDER BY "MigrationId";
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND
+                c.relname='__EFMigrationsHistory'
+      )
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND
+                c.relname='__EFMigrationsHistory'
+      )
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT "MigrationId", "ProductVersion"
+      FROM "__EFMigrationsHistory"
+      ORDER BY "MigrationId";
+info: Microsoft.EntityFrameworkCore.Migrations[20405]
+      No migrations were applied. The database is already up to date.
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      
+                      UPDATE "Payments" t SET "UnitId" = s."UnitId" FROM (
+                          SELECT DISTINCT ON (x."Id") x."Id" AS rid, l."UnitId"
+                          FROM "Payments" x
+                          JOIN "Leases" l ON l."LeaseTenantId" = x."TenantRecordId"
+                          JOIN "Units" u ON u."Id" = l."UnitId" AND upper(u."UnitNumber") = upper(x."UnitNumber")
+                          WHERE x."UnitId" IS NULL
+                          ORDER BY x."Id", l."IsActive" DESC) s
+                      WHERE t."Id" = s.rid
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      
+                      UPDATE "MaintenanceRequests" t SET "UnitId" = s."UnitId" FROM (
+                          SELECT DISTINCT ON (x."Id") x."Id" AS rid, l."UnitId"
+                          FROM "MaintenanceRequests" x
+                          JOIN "Leases" l ON l."LeaseTenantId" = x."TenantRecordId"
+                          JOIN "Units" u ON u."Id" = l."UnitId" AND upper(u."UnitNumber") = upper(x."UnitNumber")
+                          WHERE x."UnitId" IS NULL
+                          ORDER BY x."Id", l."IsActive" DESC) s
+                      WHERE t."Id" = s.rid
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1
+          FROM "SaasTenants" AS s)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (6ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT DISTINCT o."TenantId"
+      FROM "OutboundMessages" AS o
+      WHERE o."Status" = 'Queued' AND o."Attempts" = 0
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:8080
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Development
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: /home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT p."Code", p."Name", p."PriceKes", p."UnitLimit"
+      FROM "Plans" AS p
+      ORDER BY p."PriceKes"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT p."Code", p."Name", p."PriceKes", p."UnitLimit"
+      FROM "Plans" AS p
+      ORDER BY p."PriceKes"
+info: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...

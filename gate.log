@@ -1,0 +1,45 @@
++ pkill -f NyumbaPro.Api
++ sleep 2
++ docker exec 399894c65a29e75097ed91e07d68f0f82d4ad29ca0e83b8d2fff3753976f00d8 psql -U postgres -d nyumbapro -c 'SELECT "TenantId","Code",count(*) FROM "LedgerAccounts" GROUP BY 1,2 HAVING count(*)>1;' -c '\d "LedgerAccounts"'
+ TenantId | Code | count 
+----------+------+-------
+(0 rows)
+
+            Table "public.LedgerAccounts"
+  Column  |  Type   | Collation | Nullable | Default 
+----------+---------+-----------+----------+---------
+ Id       | uuid    |           | not null | 
+ TenantId | uuid    |           | not null | 
+ Code     | text    |           | not null | 
+ Name     | text    |           | not null | 
+ Type     | integer |           | not null | 
+ IsSystem | boolean |           | not null | 
+Indexes:
+    "PK_LedgerAccounts" PRIMARY KEY, btree ("Id")
+    "IX_LedgerAccounts_TenantId_Code" UNIQUE, btree ("TenantId", "Code")
+Referenced by:
+    TABLE ""JournalLines"" CONSTRAINT "FK_JournalLines_LedgerAccounts_AccountId" FOREIGN KEY ("AccountId") REFERENCES "LedgerAccounts"("Id") ON DELETE RESTRICT
+
++ docker exec 399894c65a29e75097ed91e07d68f0f82d4ad29ca0e83b8d2fff3753976f00d8 psql -U postgres -d nyumbapro -c 'UPDATE "Subscriptions" SET "Status"='\''Trialing'\'', "TrialEndsAt"=now() - interval '\''1 day'\'', "PaymentReference"=NULL WHERE "SaasTenantId"='\''11111111-1111-1111-1111-111111111111'\'';'
+UPDATE 1
++ dotnet run --no-build -c Release --project backend/src/NyumbaPro.Api
+++ seq 1 60
++ for i in $(seq 1 60)
++ curl -fsS http://localhost:8080/api/signup/plans
++ sleep 2
++ for i in $(seq 1 60)
++ curl -fsS http://localhost:8080/api/signup/plans
++ break
++ set +x
+═══ Subscription lock (trial ended yesterday) ═══
+  ✓ admin can still sign in
+  ✓ admin can still VIEW
+  ✓ state says locked
+  ✓ admin edit BLOCKED with 402
+  ✓ admin can still PAY
+  ✓ accountant signs in
+  ✓ accountant edit BLOCKED with 402
+  ✓ tenant signs in
+  ✓ tenant portal unaffected
+  ✓ M-Pesa rent callback still accepted
+  PASS 10 · FAIL 0

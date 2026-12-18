@@ -1,0 +1,1028 @@
+[
+  {
+    "role": "public",
+    "vp": "desktop",
+    "page": "/login",
+    "url": "/login",
+    "finalPath": "/login",
+    "file": "desktop__public__login.jpg",
+    "problems": []
+  },
+  {
+    "role": "public",
+    "vp": "desktop",
+    "page": "/signup",
+    "url": "/signup",
+    "finalPath": "/signup",
+    "file": "desktop__public__signup.jpg",
+    "problems": []
+  },
+  {
+    "role": "public",
+    "vp": "desktop",
+    "page": "/pricing",
+    "url": "/pricing",
+    "finalPath": "/pricing",
+    "file": "desktop__public__pricing.jpg",
+    "problems": []
+  },
+  {
+    "role": "public",
+    "vp": "desktop",
+    "page": "/home",
+    "url": "/home",
+    "finalPath": "/home",
+    "file": "desktop__public__home.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/",
+    "url": "/",
+    "finalPath": "/",
+    "file": "desktop__admin__home.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/welcome",
+    "url": "/welcome",
+    "finalPath": "/welcome",
+    "file": "desktop__admin__welcome.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/properties",
+    "url": "/properties",
+    "finalPath": "/properties",
+    "file": "desktop__admin__properties.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/properties/:property",
+    "url": "/properties/3ecbaa12-03c0-49b6-a129-053e5a765f65",
+    "finalPath": "/properties/3ecbaa12-03c0-49b6-a129-053e5a765f65",
+    "file": "desktop__admin__properties__property.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/units",
+    "url": "/units",
+    "finalPath": "/units",
+    "file": "desktop__admin__units.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/tenants",
+    "url": "/tenants",
+    "finalPath": "/tenants",
+    "file": "desktop__admin__tenants.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/tenants/:tenant",
+    "url": "/tenants/a6d25ba8-81af-4ab1-88e5-f9fb8bd43cce",
+    "finalPath": "/tenants/a6d25ba8-81af-4ab1-88e5-f9fb8bd43cce",
+    "file": "desktop__admin__tenants__tenant.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/owners",
+    "url": "/owners",
+    "finalPath": "/owners",
+    "file": "desktop__admin__owners.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/owners/:owner",
+    "url": "/owners/0261d841-8968-44d8-a28e-f244ca8fe56e",
+    "finalPath": "/owners/0261d841-8968-44d8-a28e-f244ca8fe56e",
+    "file": "desktop__admin__owners__owner.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/leasing",
+    "url": "/leasing",
+    "finalPath": "/leasing",
+    "file": "desktop__admin__leasing.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/payments",
+    "url": "/payments",
+    "finalPath": "/payments",
+    "file": "desktop__admin__payments.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/collect",
+    "url": "/collect",
+    "finalPath": "/collect",
+    "file": "desktop__admin__collect.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/receivables",
+    "url": "/receivables",
+    "finalPath": "/receivables",
+    "file": "desktop__admin__receivables.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/accounting",
+    "url": "/accounting",
+    "finalPath": "/accounting",
+    "file": "desktop__admin__accounting.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/ledger",
+    "url": "/ledger",
+    "finalPath": "/ledger",
+    "file": "desktop__admin__ledger.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/bank",
+    "url": "/bank",
+    "finalPath": "/bank",
+    "file": "desktop__admin__bank.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/expenses",
+    "url": "/expenses",
+    "finalPath": "/expenses",
+    "file": "desktop__admin__expenses.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/finance",
+    "url": "/finance",
+    "finalPath": "/finance",
+    "file": "desktop__admin__finance.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/reports",
+    "url": "/reports",
+    "finalPath": "/reports",
+    "file": "desktop__admin__reports.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/analytics",
+    "url": "/analytics",
+    "finalPath": "/analytics",
+    "file": "desktop__admin__analytics.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/messages",
+    "url": "/messages",
+    "finalPath": "/messages",
+    "file": "desktop__admin__messages.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/workorders",
+    "url": "/workorders",
+    "finalPath": "/workorders",
+    "file": "desktop__admin__workorders.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/property-ops",
+    "url": "/property-ops",
+    "finalPath": "/property-ops",
+    "file": "desktop__admin__property-ops.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/tenant-requests",
+    "url": "/tenant-requests",
+    "finalPath": "/tenant-requests",
+    "file": "desktop__admin__tenant-requests.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/compliance",
+    "url": "/compliance",
+    "finalPath": "/compliance",
+    "file": "desktop__admin__compliance.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/audit",
+    "url": "/audit",
+    "finalPath": "/audit",
+    "file": "desktop__admin__audit.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/users",
+    "url": "/users",
+    "finalPath": "/users",
+    "file": "desktop__admin__users.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "desktop",
+    "page": "/settings",
+    "url": "/settings",
+    "finalPath": "/settings",
+    "file": "desktop__admin__settings.jpg",
+    "problems": []
+  },
+  {
+    "role": "accountant",
+    "vp": "desktop",
+    "page": "/",
+    "url": "/",
+    "finalPath": "/",
+    "file": "desktop__accountant__home.jpg",
+    "problems": []
+  },
+  {
+    "role": "accountant",
+    "vp": "desktop",
+    "page": "/payments",
+    "url": "/payments",
+    "finalPath": "/payments",
+    "file": "desktop__accountant__payments.jpg",
+    "problems": []
+  },
+  {
+    "role": "accountant",
+    "vp": "desktop",
+    "page": "/accounting",
+    "url": "/accounting",
+    "finalPath": "/accounting",
+    "file": "desktop__accountant__accounting.jpg",
+    "problems": []
+  },
+  {
+    "role": "accountant",
+    "vp": "desktop",
+    "page": "/ledger",
+    "url": "/ledger",
+    "finalPath": "/ledger",
+    "file": "desktop__accountant__ledger.jpg",
+    "problems": []
+  },
+  {
+    "role": "accountant",
+    "vp": "desktop",
+    "page": "/receivables",
+    "url": "/receivables",
+    "finalPath": "/receivables",
+    "file": "desktop__accountant__receivables.jpg",
+    "problems": []
+  },
+  {
+    "role": "accountant",
+    "vp": "desktop",
+    "page": "/bank",
+    "url": "/bank",
+    "finalPath": "/bank",
+    "file": "desktop__accountant__bank.jpg",
+    "problems": []
+  },
+  {
+    "role": "director",
+    "vp": "desktop",
+    "page": "/director",
+    "url": "/director",
+    "finalPath": "/director",
+    "file": "desktop__director__director.jpg",
+    "problems": []
+  },
+  {
+    "role": "director",
+    "vp": "desktop",
+    "page": "/receivables",
+    "url": "/receivables",
+    "finalPath": "/receivables",
+    "file": "desktop__director__receivables.jpg",
+    "problems": []
+  },
+  {
+    "role": "director",
+    "vp": "desktop",
+    "page": "/analytics",
+    "url": "/analytics",
+    "finalPath": "/analytics",
+    "file": "desktop__director__analytics.jpg",
+    "problems": []
+  },
+  {
+    "role": "manager",
+    "vp": "desktop",
+    "page": "/",
+    "url": "/",
+    "finalPath": "/",
+    "file": "desktop__manager__home.jpg",
+    "problems": []
+  },
+  {
+    "role": "manager",
+    "vp": "desktop",
+    "page": "/properties",
+    "url": "/properties",
+    "finalPath": "/properties",
+    "file": "desktop__manager__properties.jpg",
+    "problems": []
+  },
+  {
+    "role": "manager",
+    "vp": "desktop",
+    "page": "/tenants",
+    "url": "/tenants",
+    "finalPath": "/tenants",
+    "file": "desktop__manager__tenants.jpg",
+    "problems": []
+  },
+  {
+    "role": "manager",
+    "vp": "desktop",
+    "page": "/workorders",
+    "url": "/workorders",
+    "finalPath": "/workorders",
+    "file": "desktop__manager__workorders.jpg",
+    "problems": []
+  },
+  {
+    "role": "manager",
+    "vp": "desktop",
+    "page": "/property-ops",
+    "url": "/property-ops",
+    "finalPath": "/property-ops",
+    "file": "desktop__manager__property-ops.jpg",
+    "problems": []
+  },
+  {
+    "role": "manager",
+    "vp": "desktop",
+    "page": "/tenant-requests",
+    "url": "/tenant-requests",
+    "finalPath": "/tenant-requests",
+    "file": "desktop__manager__tenant-requests.jpg",
+    "problems": []
+  },
+  {
+    "role": "tenant",
+    "vp": "desktop",
+    "page": "/portal",
+    "url": "/portal",
+    "finalPath": "/portal",
+    "file": "desktop__tenant__portal.jpg",
+    "problems": []
+  },
+  {
+    "role": "owner",
+    "vp": "desktop",
+    "page": "/owner",
+    "url": "/owner",
+    "finalPath": "/owner",
+    "file": "desktop__owner__owner.jpg",
+    "problems": []
+  },
+  {
+    "role": "broker",
+    "vp": "desktop",
+    "page": "/broker",
+    "url": "/broker",
+    "finalPath": "/broker",
+    "file": "desktop__broker__broker.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "desktop",
+    "page": "/platform",
+    "url": "/platform",
+    "finalPath": "/platform",
+    "file": "desktop__platform__platform.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "desktop",
+    "page": "/platform/companies",
+    "url": "/platform/companies",
+    "finalPath": "/platform/companies",
+    "file": "desktop__platform__platform_companies.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "desktop",
+    "page": "/platform/plans",
+    "url": "/platform/plans",
+    "finalPath": "/platform/plans",
+    "file": "desktop__platform__platform_plans.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "desktop",
+    "page": "/platform/revenue",
+    "url": "/platform/revenue",
+    "finalPath": "/platform/revenue",
+    "file": "desktop__platform__platform_revenue.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "desktop",
+    "page": "/platform/health",
+    "url": "/platform/health",
+    "finalPath": "/platform/health",
+    "file": "desktop__platform__platform_health.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "desktop",
+    "page": "/platform/team",
+    "url": "/platform/team",
+    "finalPath": "/platform/team",
+    "file": "desktop__platform__platform_team.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "desktop",
+    "page": "/platform/activity",
+    "url": "/platform/activity",
+    "finalPath": "/platform/activity",
+    "file": "desktop__platform__platform_activity.jpg",
+    "problems": []
+  },
+  {
+    "role": "public",
+    "vp": "phone",
+    "page": "/login",
+    "url": "/login",
+    "finalPath": "/login",
+    "file": "phone__public__login.jpg",
+    "problems": []
+  },
+  {
+    "role": "public",
+    "vp": "phone",
+    "page": "/signup",
+    "url": "/signup",
+    "finalPath": "/signup",
+    "file": "phone__public__signup.jpg",
+    "problems": []
+  },
+  {
+    "role": "public",
+    "vp": "phone",
+    "page": "/pricing",
+    "url": "/pricing",
+    "finalPath": "/pricing",
+    "file": "phone__public__pricing.jpg",
+    "problems": []
+  },
+  {
+    "role": "public",
+    "vp": "phone",
+    "page": "/home",
+    "url": "/home",
+    "finalPath": "/home",
+    "file": "phone__public__home.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/",
+    "url": "/",
+    "finalPath": "/",
+    "file": "phone__admin__home.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/welcome",
+    "url": "/welcome",
+    "finalPath": "/welcome",
+    "file": "phone__admin__welcome.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/properties",
+    "url": "/properties",
+    "finalPath": "/properties",
+    "file": "phone__admin__properties.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/properties/:property",
+    "url": "/properties/3ecbaa12-03c0-49b6-a129-053e5a765f65",
+    "finalPath": "/properties/3ecbaa12-03c0-49b6-a129-053e5a765f65",
+    "file": "phone__admin__properties__property.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/units",
+    "url": "/units",
+    "finalPath": "/units",
+    "file": "phone__admin__units.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/tenants",
+    "url": "/tenants",
+    "finalPath": "/tenants",
+    "file": "phone__admin__tenants.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/tenants/:tenant",
+    "url": "/tenants/a6d25ba8-81af-4ab1-88e5-f9fb8bd43cce",
+    "finalPath": "/tenants/a6d25ba8-81af-4ab1-88e5-f9fb8bd43cce",
+    "file": "phone__admin__tenants__tenant.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/owners",
+    "url": "/owners",
+    "finalPath": "/owners",
+    "file": "phone__admin__owners.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/owners/:owner",
+    "url": "/owners/0261d841-8968-44d8-a28e-f244ca8fe56e",
+    "finalPath": "/owners/0261d841-8968-44d8-a28e-f244ca8fe56e",
+    "file": "phone__admin__owners__owner.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/leasing",
+    "url": "/leasing",
+    "finalPath": "/leasing",
+    "file": "phone__admin__leasing.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/payments",
+    "url": "/payments",
+    "finalPath": "/payments",
+    "file": "phone__admin__payments.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/collect",
+    "url": "/collect",
+    "finalPath": "/collect",
+    "file": "phone__admin__collect.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/receivables",
+    "url": "/receivables",
+    "finalPath": "/receivables",
+    "file": "phone__admin__receivables.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/accounting",
+    "url": "/accounting",
+    "finalPath": "/accounting",
+    "file": "phone__admin__accounting.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/ledger",
+    "url": "/ledger",
+    "finalPath": "/ledger",
+    "file": "phone__admin__ledger.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/bank",
+    "url": "/bank",
+    "finalPath": "/bank",
+    "file": "phone__admin__bank.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/expenses",
+    "url": "/expenses",
+    "finalPath": "/expenses",
+    "file": "phone__admin__expenses.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/finance",
+    "url": "/finance",
+    "finalPath": "/finance",
+    "file": "phone__admin__finance.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/reports",
+    "url": "/reports",
+    "finalPath": "/reports",
+    "file": "phone__admin__reports.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/analytics",
+    "url": "/analytics",
+    "finalPath": "/analytics",
+    "file": "phone__admin__analytics.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/messages",
+    "url": "/messages",
+    "finalPath": "/messages",
+    "file": "phone__admin__messages.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/workorders",
+    "url": "/workorders",
+    "finalPath": "/workorders",
+    "file": "phone__admin__workorders.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/property-ops",
+    "url": "/property-ops",
+    "finalPath": "/property-ops",
+    "file": "phone__admin__property-ops.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/tenant-requests",
+    "url": "/tenant-requests",
+    "finalPath": "/tenant-requests",
+    "file": "phone__admin__tenant-requests.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/compliance",
+    "url": "/compliance",
+    "finalPath": "/compliance",
+    "file": "phone__admin__compliance.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/audit",
+    "url": "/audit",
+    "finalPath": "/audit",
+    "file": "phone__admin__audit.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/users",
+    "url": "/users",
+    "finalPath": "/users",
+    "file": "phone__admin__users.jpg",
+    "problems": []
+  },
+  {
+    "role": "admin",
+    "vp": "phone",
+    "page": "/settings",
+    "url": "/settings",
+    "finalPath": "/settings",
+    "file": "phone__admin__settings.jpg",
+    "problems": []
+  },
+  {
+    "role": "accountant",
+    "vp": "phone",
+    "page": "/",
+    "url": "/",
+    "finalPath": "/",
+    "file": "phone__accountant__home.jpg",
+    "problems": []
+  },
+  {
+    "role": "accountant",
+    "vp": "phone",
+    "page": "/payments",
+    "url": "/payments",
+    "finalPath": "/payments",
+    "file": "phone__accountant__payments.jpg",
+    "problems": []
+  },
+  {
+    "role": "accountant",
+    "vp": "phone",
+    "page": "/accounting",
+    "url": "/accounting",
+    "finalPath": "/accounting",
+    "file": "phone__accountant__accounting.jpg",
+    "problems": []
+  },
+  {
+    "role": "accountant",
+    "vp": "phone",
+    "page": "/ledger",
+    "url": "/ledger",
+    "finalPath": "/ledger",
+    "file": "phone__accountant__ledger.jpg",
+    "problems": []
+  },
+  {
+    "role": "accountant",
+    "vp": "phone",
+    "page": "/receivables",
+    "url": "/receivables",
+    "finalPath": "/receivables",
+    "file": "phone__accountant__receivables.jpg",
+    "problems": []
+  },
+  {
+    "role": "accountant",
+    "vp": "phone",
+    "page": "/bank",
+    "url": "/bank",
+    "finalPath": "/bank",
+    "file": "phone__accountant__bank.jpg",
+    "problems": []
+  },
+  {
+    "role": "director",
+    "vp": "phone",
+    "page": "/director",
+    "url": "/director",
+    "finalPath": "/director",
+    "file": "phone__director__director.jpg",
+    "problems": []
+  },
+  {
+    "role": "director",
+    "vp": "phone",
+    "page": "/receivables",
+    "url": "/receivables",
+    "finalPath": "/receivables",
+    "file": "phone__director__receivables.jpg",
+    "problems": []
+  },
+  {
+    "role": "director",
+    "vp": "phone",
+    "page": "/analytics",
+    "url": "/analytics",
+    "finalPath": "/analytics",
+    "file": "phone__director__analytics.jpg",
+    "problems": []
+  },
+  {
+    "role": "manager",
+    "vp": "phone",
+    "page": "/",
+    "url": "/",
+    "finalPath": "/",
+    "file": "phone__manager__home.jpg",
+    "problems": []
+  },
+  {
+    "role": "manager",
+    "vp": "phone",
+    "page": "/properties",
+    "url": "/properties",
+    "finalPath": "/properties",
+    "file": "phone__manager__properties.jpg",
+    "problems": []
+  },
+  {
+    "role": "manager",
+    "vp": "phone",
+    "page": "/tenants",
+    "url": "/tenants",
+    "finalPath": "/tenants",
+    "file": "phone__manager__tenants.jpg",
+    "problems": []
+  },
+  {
+    "role": "manager",
+    "vp": "phone",
+    "page": "/workorders",
+    "url": "/workorders",
+    "finalPath": "/workorders",
+    "file": "phone__manager__workorders.jpg",
+    "problems": []
+  },
+  {
+    "role": "manager",
+    "vp": "phone",
+    "page": "/property-ops",
+    "url": "/property-ops",
+    "finalPath": "/property-ops",
+    "file": "phone__manager__property-ops.jpg",
+    "problems": []
+  },
+  {
+    "role": "manager",
+    "vp": "phone",
+    "page": "/tenant-requests",
+    "url": "/tenant-requests",
+    "finalPath": "/tenant-requests",
+    "file": "phone__manager__tenant-requests.jpg",
+    "problems": []
+  },
+  {
+    "role": "tenant",
+    "vp": "phone",
+    "page": "/portal",
+    "url": "/portal",
+    "finalPath": "/portal",
+    "file": "phone__tenant__portal.jpg",
+    "problems": []
+  },
+  {
+    "role": "owner",
+    "vp": "phone",
+    "page": "/owner",
+    "url": "/owner",
+    "finalPath": "/owner",
+    "file": "phone__owner__owner.jpg",
+    "problems": []
+  },
+  {
+    "role": "broker",
+    "vp": "phone",
+    "page": "/broker",
+    "url": "/broker",
+    "finalPath": "/broker",
+    "file": "phone__broker__broker.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "phone",
+    "page": "/platform",
+    "url": "/platform",
+    "finalPath": "/platform",
+    "file": "phone__platform__platform.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "phone",
+    "page": "/platform/companies",
+    "url": "/platform/companies",
+    "finalPath": "/platform/companies",
+    "file": "phone__platform__platform_companies.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "phone",
+    "page": "/platform/plans",
+    "url": "/platform/plans",
+    "finalPath": "/platform/plans",
+    "file": "phone__platform__platform_plans.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "phone",
+    "page": "/platform/revenue",
+    "url": "/platform/revenue",
+    "finalPath": "/platform/revenue",
+    "file": "phone__platform__platform_revenue.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "phone",
+    "page": "/platform/health",
+    "url": "/platform/health",
+    "finalPath": "/platform/health",
+    "file": "phone__platform__platform_health.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "phone",
+    "page": "/platform/team",
+    "url": "/platform/team",
+    "finalPath": "/platform/team",
+    "file": "phone__platform__platform_team.jpg",
+    "problems": []
+  },
+  {
+    "role": "platform",
+    "vp": "phone",
+    "page": "/platform/activity",
+    "url": "/platform/activity",
+    "finalPath": "/platform/activity",
+    "file": "phone__platform__platform_activity.jpg",
+    "problems": []
+  }
+]

@@ -1,0 +1,19 @@
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3001
+
+ ✓ Starting...
+ ✓ Ready in 963ms
+ ✓ Compiled /middleware in 288ms (72 modules)
+ ○ Compiling /login ...
+ ✓ Compiled /login in 1606ms (515 modules)
+ GET /login 200 in 1728ms
+ GET /login 200 in 71ms
+ ✓ Compiled /pricing in 246ms (525 modules)
+ GET /pricing 200 in 316ms
+(node:9646) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ Compiled / in 164ms (535 modules)
+ GET / 200 in 207ms
+ ✓ Compiled /tenants in 147ms (547 modules)
+ GET /tenants 200 in 232ms
+[?25h

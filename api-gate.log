@@ -1,0 +1,361 @@
+info: NyumbaPro.Api[0]
+      Database: PostgreSQL
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (26ms) [Parameters=[p0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT to_regclass(@p0) IS NOT NULL AS "Value"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[p0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT to_regclass(@p0) IS NOT NULL AS "Value"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND
+                c.relname='__EFMigrationsHistory'
+      )
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT "MigrationId", "ProductVersion"
+      FROM "__EFMigrationsHistory"
+      ORDER BY "MigrationId";
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND
+                c.relname='__EFMigrationsHistory'
+      )
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT "MigrationId", "ProductVersion"
+      FROM "__EFMigrationsHistory"
+      ORDER BY "MigrationId";
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND
+                c.relname='__EFMigrationsHistory'
+      )
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND
+                c.relname='__EFMigrationsHistory'
+      )
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT "MigrationId", "ProductVersion"
+      FROM "__EFMigrationsHistory"
+      ORDER BY "MigrationId";
+info: Microsoft.EntityFrameworkCore.Migrations[20405]
+      No migrations were applied. The database is already up to date.
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      
+                      UPDATE "Payments" t SET "UnitId" = s."UnitId" FROM (
+                          SELECT DISTINCT ON (x."Id") x."Id" AS rid, l."UnitId"
+                          FROM "Payments" x
+                          JOIN "Leases" l ON l."LeaseTenantId" = x."TenantRecordId"
+                          JOIN "Units" u ON u."Id" = l."UnitId" AND upper(u."UnitNumber") = upper(x."UnitNumber")
+                          WHERE x."UnitId" IS NULL
+                          ORDER BY x."Id", l."IsActive" DESC) s
+                      WHERE t."Id" = s.rid
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      
+                      UPDATE "MaintenanceRequests" t SET "UnitId" = s."UnitId" FROM (
+                          SELECT DISTINCT ON (x."Id") x."Id" AS rid, l."UnitId"
+                          FROM "MaintenanceRequests" x
+                          JOIN "Leases" l ON l."LeaseTenantId" = x."TenantRecordId"
+                          JOIN "Units" u ON u."Id" = l."UnitId" AND upper(u."UnitNumber") = upper(x."UnitNumber")
+                          WHERE x."UnitId" IS NULL
+                          ORDER BY x."Id", l."IsActive" DESC) s
+                      WHERE t."Id" = s.rid
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1
+          FROM "SaasTenants" AS s)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (6ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT DISTINCT o."TenantId"
+      FROM "OutboundMessages" AS o
+      WHERE o."Status" = 'Queued' AND o."Attempts" = 0
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:8080
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Development
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: /home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT p."Code", p."Name", p."PriceKes", p."UnitLimit"
+      FROM "Plans" AS p
+      ORDER BY p."PriceKes"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ToLower_0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT a."Id", a."Email", a."FullName", a."LastLoginAt", a."LinkedRecordId", a."PasswordHash", a."Role", a."Status", a."TenantId"
+      FROM "AppUsers" AS a
+      WHERE a."Email" = @__ToLower_0 AND a."Status" = 1
+      ORDER BY a."Id"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ToLower_0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT p."Id", p."Email", p."FullName"
+      FROM "People" AS p
+      WHERE p."Email" = @__ToLower_0
+      LIMIT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__companyId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1
+          FROM "SaasTenants" AS s
+          WHERE s."Id" = @__companyId_0 AND NOT (s."IsActive"))
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[@p1='?' (DbType = Guid), @p0='?' (DbType = DateTime)], CommandType='Text', CommandTimeout='30']
+      UPDATE "AppUsers" SET "LastLoginAt" = @p0
+      WHERE "Id" = @p1;
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__uid_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1
+          FROM "AppUsers" AS a
+          WHERE a."Id" = @__uid_0 AND a."Status" = 1)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__tid_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1
+          FROM "SaasTenants" AS s
+          WHERE s."Id" = @__tid_0 AND NOT (s."IsActive"))
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT count(*)::int
+      FROM "Properties" AS p
+      WHERE p."TenantId" = @__ef_filter__CurrentTenantId_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid), @__p_1='?' (DbType = Int32), @__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT p."Id", p."Name", p."Address", (
+          SELECT count(*)::int
+          FROM "Units" AS u
+          WHERE u."TenantId" = @__ef_filter__CurrentTenantId_0 AND p."Id" = u."PropertyId") AS "Units", (
+          SELECT count(*)::int
+          FROM "Units" AS u0
+          WHERE u0."TenantId" = @__ef_filter__CurrentTenantId_0 AND p."Id" = u0."PropertyId" AND EXISTS (
+              SELECT 1
+              FROM "Leases" AS l
+              WHERE l."TenantId" = @__ef_filter__CurrentTenantId_0 AND u0."Id" = l."UnitId" AND l."IsActive")) AS "Occupied", COALESCE((
+          SELECT COALESCE(sum(u1."RentAmount"), 0.0)
+          FROM "Units" AS u1
+          WHERE u1."TenantId" = @__ef_filter__CurrentTenantId_0 AND p."Id" = u1."PropertyId"), 0.0) AS "Rent"
+      FROM "Properties" AS p
+      WHERE p."TenantId" = @__ef_filter__CurrentTenantId_0
+      ORDER BY p."Name"
+      LIMIT @__p_1 OFFSET @__p_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT m."Id", m."AssignedAt", m."IsActive", m."ManagerUserId", m."PropertyId", m."TenantId"
+      FROM "ManagerAssignments" AS m
+      WHERE m."TenantId" = @__ef_filter__CurrentTenantId_0 AND m."IsActive"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT a."Id", a."Email", a."FullName", a."LastLoginAt", a."LinkedRecordId", a."PasswordHash", a."Role", a."Status", a."TenantId"
+      FROM "AppUsers" AS a
+      WHERE a."TenantId" = @__ef_filter__CurrentTenantId_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@___tenant_TenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT s."Id", s."CurrentPeriodEnd", s."PaymentClaimedAt", s."PaymentReference", s."PlanId", s."SaasTenantId", s."Status", s."TrialEndsAt"
+      FROM "Subscriptions" AS s
+      WHERE s."SaasTenantId" = @___tenant_TenantId_0
+      LIMIT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__tid_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT s."Id", s."CurrentPeriodEnd", s."PaymentClaimedAt", s."PaymentReference", s."PlanId", s."SaasTenantId", s."Status", s."TrialEndsAt"
+      FROM "Subscriptions" AS s
+      WHERE s."SaasTenantId" = @__tid_0
+      LIMIT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@___tenant_TenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT s."Id", s."CurrentPeriodEnd", s."PaymentClaimedAt", s."PaymentReference", s."PlanId", s."SaasTenantId", s."Status", s."TrialEndsAt"
+      FROM "Subscriptions" AS s
+      WHERE s."SaasTenantId" = @___tenant_TenantId_0
+      LIMIT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@p0='?' (DbType = Guid), @p1='?', @p2='?', @p3='?' (DbType = DateTime), @p4='?', @p5='?' (DbType = Guid), @p6='?', @p7='?' (DbType = Guid), @p10='?' (DbType = Guid), @p8='?' (DbType = DateTime), @p9='?'], CommandType='Text', CommandTimeout='30']
+      INSERT INTO "AuditLogs" ("Id", "Action", "Actor", "CreatedAt", "Detail", "EntityId", "EntityType", "TenantId")
+      VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7);
+      UPDATE "Subscriptions" SET "PaymentClaimedAt" = @p8, "PaymentReference" = @p9
+      WHERE "Id" = @p10;
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__ToLower_0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT a."Id", a."Email", a."FullName", a."LastLoginAt", a."LinkedRecordId", a."PasswordHash", a."Role", a."Status", a."TenantId"
+      FROM "AppUsers" AS a
+      WHERE a."Email" = @__ToLower_0 AND a."Status" = 1
+      ORDER BY a."Id"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ToLower_0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT p."Id", p."Email", p."FullName"
+      FROM "People" AS p
+      WHERE p."Email" = @__ToLower_0
+      LIMIT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__companyId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1
+          FROM "SaasTenants" AS s
+          WHERE s."Id" = @__companyId_0 AND NOT (s."IsActive"))
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@p1='?' (DbType = Guid), @p0='?' (DbType = DateTime)], CommandType='Text', CommandTimeout='30']
+      UPDATE "AppUsers" SET "LastLoginAt" = @p0
+      WHERE "Id" = @p1;
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__uid_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1
+          FROM "AppUsers" AS a
+          WHERE a."Id" = @__uid_0 AND a."Status" = 1)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__ToLower_0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT a."Id", a."Email", a."FullName", a."LastLoginAt", a."LinkedRecordId", a."PasswordHash", a."Role", a."Status", a."TenantId"
+      FROM "AppUsers" AS a
+      WHERE a."Email" = @__ToLower_0 AND a."Status" = 1
+      ORDER BY a."Id"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ToLower_0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT p."Id", p."Email", p."FullName"
+      FROM "People" AS p
+      WHERE p."Email" = @__ToLower_0
+      LIMIT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__companyId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1
+          FROM "SaasTenants" AS s
+          WHERE s."Id" = @__companyId_0 AND NOT (s."IsActive"))
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@p1='?' (DbType = Guid), @p0='?' (DbType = DateTime)], CommandType='Text', CommandTimeout='30']
+      UPDATE "AppUsers" SET "LastLoginAt" = @p0
+      WHERE "Id" = @p1;
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__uid_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1
+          FROM "AppUsers" AS a
+          WHERE a."Id" = @__uid_0 AND a."Status" = 1)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid), @__tid_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT t."Id", t."Email", t."FullName", t."IsArchived", t."NationalId", t."PaymentScore", t."Phone", t."TenantId"
+      FROM "Tenants" AS t
+      WHERE t."TenantId" = @__ef_filter__CurrentTenantId_0 AND t."Id" = @__tid_0
+      LIMIT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid), @__tid_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT l."Id", t."UnitNumber", t0."Name", l."RentAmount", l."StartDate", l."EndDate", l."OccupancyType"
+      FROM "Leases" AS l
+      INNER JOIN (
+          SELECT u."Id", u."PropertyId", u."UnitNumber"
+          FROM "Units" AS u
+          WHERE u."TenantId" = @__ef_filter__CurrentTenantId_0
+      ) AS t ON l."UnitId" = t."Id"
+      INNER JOIN (
+          SELECT p."Id", p."Name"
+          FROM "Properties" AS p
+          WHERE p."TenantId" = @__ef_filter__CurrentTenantId_0
+      ) AS t0 ON t."PropertyId" = t0."Id"
+      WHERE l."TenantId" = @__ef_filter__CurrentTenantId_0 AND l."LeaseTenantId" = @__tid_0 AND l."IsActive"
+      LIMIT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid), @__tid_0='?' (DbType = Guid), @__p_1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']
+      SELECT p."Id", p."Amount", p."Channel", p."Reference", p."PaidAt", p."IsReversed"
+      FROM "Payments" AS p
+      WHERE p."TenantId" = @__ef_filter__CurrentTenantId_0 AND p."TenantRecordId" = @__tid_0
+      ORDER BY p."PaidAt" DESC
+      LIMIT @__p_1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid), @__tenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT t."Id", t."Email", t."FullName", t."IsArchived", t."NationalId", t."PaymentScore", t."Phone", t."TenantId"
+      FROM "Tenants" AS t
+      WHERE t."TenantId" = @__ef_filter__CurrentTenantId_0 AND t."Id" = @__tenantId_0
+      LIMIT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid), @__tenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT i."Id", i."DueDate", i."EscalationLevelNotified", i."IssuedAt", i."PenaltyApplied", i."Period", i."PropertyId", i."TenantId", i."TenantName", i."TenantRecordId", i."UnitId", i."UnitNumber", t."Id", t."Amount", t."ChargeType", t."Description", t."InvoiceId", t."TenantId"
+      FROM "Invoices" AS i
+      LEFT JOIN (
+          SELECT i0."Id", i0."Amount", i0."ChargeType", i0."Description", i0."InvoiceId", i0."TenantId"
+          FROM "InvoiceLines" AS i0
+          WHERE i0."TenantId" = @__ef_filter__CurrentTenantId_0
+      ) AS t ON i."Id" = t."InvoiceId"
+      WHERE i."TenantId" = @__ef_filter__CurrentTenantId_0 AND i."TenantRecordId" = @__tenantId_0
+      ORDER BY i."Id"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid), @__tenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT p."Id", p."Amount", p."Channel", p."IsMatched", p."IsReversed", p."PaidAt", p."ReceiptNumber", p."Reference", p."ReversalReason", p."TenantId", p."TenantName", p."TenantRecordId", p."UnitId", p."UnitNumber"
+      FROM "Payments" AS p
+      WHERE p."TenantId" = @__ef_filter__CurrentTenantId_0 AND p."IsMatched" AND NOT (p."IsReversed") AND p."TenantRecordId" = @__tenantId_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT c."InvoiceId" AS "Key", COALESCE(sum(c."Amount"), 0.0) AS "Sum"
+      FROM "CreditNotes" AS c
+      WHERE c."TenantId" = @__ef_filter__CurrentTenantId_0
+      GROUP BY c."InvoiceId"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT w."InvoiceId" AS "Key", COALESCE(sum(w."Amount"), 0.0) AS "Sum"
+      FROM "WriteOffs" AS w
+      WHERE w."TenantId" = @__ef_filter__CurrentTenantId_0 AND w."Status" = 'Approved'
+      GROUP BY w."InvoiceId"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT c."Id", c."Code", c."DefaultAmount", c."IsRecurring", c."IsVatApplicable", c."Name", c."TenantId"
+      FROM "ChargeTypes" AS c
+      WHERE c."TenantId" = @__ef_filter__CurrentTenantId_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT c."Id", c."Amount", c."CreatedAt", c."InvoiceId", c."IssuedBy", c."Reason", c."TenantId"
+      FROM "CreditNotes" AS c
+      WHERE c."TenantId" = @__ef_filter__CurrentTenantId_0 AND c."InvoiceId" = '41df3e73-5ea1-42e5-bd8d-c9acb6eefd13'
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT w."Id", w."Amount", w."ApprovedBy", w."CreatedAt", w."InvoiceId", w."Reason", w."RequestedBy", w."Status", w."TenantId"
+      FROM "WriteOffs" AS w
+      WHERE w."TenantId" = @__ef_filter__CurrentTenantId_0 AND w."Status" = 'Approved' AND w."InvoiceId" = '41df3e73-5ea1-42e5-bd8d-c9acb6eefd13'
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid), @__tenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT l."Id"
+      FROM "Leases" AS l
+      WHERE l."TenantId" = @__ef_filter__CurrentTenantId_0 AND l."LeaseTenantId" = @__tenantId_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (27ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid), @__leaseIds_0='?' (DbType = Object)], CommandType='Text', CommandTimeout='30']
+      SELECT d."Id", d."Amount", d."DepositType", d."LeaseId", d."Note", d."Status", d."TenantId"
+      FROM "Deposits" AS d
+      WHERE d."TenantId" = @__ef_filter__CurrentTenantId_0 AND d."LeaseId" = ANY (@__leaseIds_0)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid), @__tenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT l."Id", l."DepositAmount", l."EndDate", l."IsActive", l."LeaseTenantId", l."OccupancyType", l."RentAmount", l."StartDate", l."TenantId", l."TerminationReason", l."UnitId", t."Id", t."Bedrooms", t."BlockId", t."DepositAmount", t."OwnerId", t."PropertyId", t."RentAmount", t."ServiceCharge", t."TenantId", t."UnitNumber"
+      FROM "Leases" AS l
+      INNER JOIN (
+          SELECT u."Id", u."Bedrooms", u."BlockId", u."DepositAmount", u."OwnerId", u."PropertyId", u."RentAmount", u."ServiceCharge", u."TenantId", u."UnitNumber"
+          FROM "Units" AS u
+          WHERE u."TenantId" = @__ef_filter__CurrentTenantId_0
+      ) AS t ON l."UnitId" = t."Id"
+      WHERE l."TenantId" = @__ef_filter__CurrentTenantId_0 AND l."LeaseTenantId" = @__tenantId_0 AND l."IsActive"
+      LIMIT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT c."Id", c."BillingCycleDay", c."CashOfficeNote", c."CompanyName", c."EmailFrom", c."GracePeriodDays", c."MpesaPaybill", c."MpesaTill", c."PenaltyType", c."PenaltyValue", c."SmsReceiptsEnabled", c."SmsSenderId", c."TenantId", c."VatRatePct", c."WaterRatePerUnitKes", c."WhatsAppNumber"
+      FROM "CompanySettings" AS c
+      WHERE c."TenantId" = @__ef_filter__CurrentTenantId_0
+      LIMIT 1
+warn: NyumbaPro.Api.Controllers.MpesaController[0]
+      [C2B] GATEC2B001: no company uses shortcode  — not ingested
+info: NyumbaPro.Api.Controllers.MpesaController[0]
+      [C2B] GATEC2B001 10 ref=B-205 → UnknownShortCode
+info: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...

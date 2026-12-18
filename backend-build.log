@@ -1,0 +1,16 @@
+  Determining projects to restore...
+  Restored /home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/NyumbaPro.Api.csproj (in 1.76 sec).
+/home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/Controllers/RegistryControllers.cs(37,41): warning CS8602: Dereference of a possibly null reference. [/home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/NyumbaPro.Api.csproj]
+/home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/Controllers/RegistryControllers.cs(37,65): warning CS8602: Dereference of a possibly null reference. [/home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/NyumbaPro.Api.csproj]
+/home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/Controllers/IntegrationControllers.cs(265,31): warning CS8604: Possible null reference argument for parameter 'to' in 'OutboundMessage Messaging.QueueSms(string to, string body, string purpose, string? context = null, string? relatedKind = null, Guid? relatedId = null)'. [/home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/NyumbaPro.Api.csproj]
+  NyumbaPro.Api -> /home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/bin/Release/net8.0/NyumbaPro.Api.dll
+
+Build succeeded.
+
+/home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/Controllers/RegistryControllers.cs(37,41): warning CS8602: Dereference of a possibly null reference. [/home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/NyumbaPro.Api.csproj]
+/home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/Controllers/RegistryControllers.cs(37,65): warning CS8602: Dereference of a possibly null reference. [/home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/NyumbaPro.Api.csproj]
+/home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/Controllers/IntegrationControllers.cs(265,31): warning CS8604: Possible null reference argument for parameter 'to' in 'OutboundMessage Messaging.QueueSms(string to, string body, string purpose, string? context = null, string? relatedKind = null, Guid? relatedId = null)'. [/home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/NyumbaPro.Api.csproj]
+    3 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:11.84

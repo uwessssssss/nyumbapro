@@ -1,0 +1,14 @@
+CREATE DATABASE
+Build started...
+Build succeeded.
+Applying migration '20261215090126_Initial'.
+Done.
+DROP TABLE
+ALTER TABLE
+DROP INDEX
+✓ adoption ran
+✓ baseline recorded
+✓ later migrations applied on top
+✓ Payments.UnitId present
+✓ missing column restored
+✓ subscription readable after adoption

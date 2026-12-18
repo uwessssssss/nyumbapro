@@ -1,0 +1,420 @@
+info: NyumbaPro.Api[0]
+      Database: PostgreSQL
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (30ms) [Parameters=[p0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT to_regclass(@p0) IS NOT NULL AS "Value"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[p0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT to_regclass(@p0) IS NOT NULL AS "Value"
+warn: NyumbaPro.Api[0]
+      Adopting a pre-migration database: patching schema and recording 20261215090126_Initial as applied.
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (2ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      ALTER TABLE "Subscriptions" ADD COLUMN IF NOT EXISTS "PaymentReference" text NULL
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      ALTER TABLE "Subscriptions" ADD COLUMN IF NOT EXISTS "PaymentClaimedAt" timestamp with time zone NULL
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX IF NOT EXISTS "IX_Payments_TenantRecordId" ON "Payments" ("TenantRecordId")
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX IF NOT EXISTS "IX_CreditNotes_InvoiceId" ON "CreditNotes" ("InvoiceId")
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX IF NOT EXISTS "IX_WriteOffs_InvoiceId" ON "WriteOffs" ("InvoiceId")
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE UNIQUE INDEX IF NOT EXISTS "IX_Invoices_UnitId_Period" ON "Invoices" ("UnitId", "Period")
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE UNIQUE INDEX IF NOT EXISTS "IX_MpesaTransactions_TenantId_TransId" ON "MpesaTransactions" ("TenantId", "TransId")
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" ("MigrationId" varchar(150) NOT NULL PRIMARY KEY, "ProductVersion" varchar(32) NOT NULL)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@p0='?', @p1='?'], CommandType='Text', CommandTimeout='30']
+      INSERT INTO "__EFMigrationsHistory" ("MigrationId","ProductVersion") VALUES (@p0,@p1) ON CONFLICT DO NOTHING
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (3ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND
+                c.relname='__EFMigrationsHistory'
+      )
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT "MigrationId", "ProductVersion"
+      FROM "__EFMigrationsHistory"
+      ORDER BY "MigrationId";
+info: NyumbaPro.Api[0]
+      Applying migrations: 20261216183734_UnitLinksAndEscalationMarker, 20261217231524_AuditFixesDec17
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      
+                  WITH d AS (SELECT "Id", row_number() OVER (PARTITION BY "TenantId", "PropertyId", upper("UnitNumber") ORDER BY "Id") AS rn FROM "Units")
+                  UPDATE "Units" u SET "UnitNumber" = u."UnitNumber" || ' (' || d.rn || ')' FROM d WHERE u."Id" = d."Id" AND d.rn > 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND
+                c.relname='__EFMigrationsHistory'
+      )
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT "MigrationId", "ProductVersion"
+      FROM "__EFMigrationsHistory"
+      ORDER BY "MigrationId";
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND
+                c.relname='__EFMigrationsHistory'
+      )
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND
+                c.relname='__EFMigrationsHistory'
+      )
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT "MigrationId", "ProductVersion"
+      FROM "__EFMigrationsHistory"
+      ORDER BY "MigrationId";
+info: Microsoft.EntityFrameworkCore.Migrations[20402]
+      Applying migration '20261216183734_UnitLinksAndEscalationMarker'.
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      ALTER TABLE "Payments" ADD "UnitId" uuid;
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      ALTER TABLE "MaintenanceRequests" ADD "UnitId" uuid;
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      ALTER TABLE "Invoices" ADD "EscalationLevelNotified" integer NOT NULL DEFAULT 0;
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE UNIQUE INDEX "IX_Units_TenantId_PropertyId_UnitNumber" ON "Units" ("TenantId", "PropertyId", "UnitNumber");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_Payments_UnitId" ON "Payments" ("UnitId");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_MaintenanceRequests_UnitId" ON "MaintenanceRequests" ("UnitId");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+      VALUES ('20261216183734_UnitLinksAndEscalationMarker', '8.0.6');
+info: Microsoft.EntityFrameworkCore.Migrations[20402]
+      Applying migration '20261217231524_AuditFixesDec17'.
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      ALTER TABLE "Notices" ADD "PropertyIds" text;
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_Tenants_TenantId" ON "Tenants" ("TenantId");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_Payments_TenantId_IsMatched_IsReversed" ON "Payments" ("TenantId", "IsMatched", "IsReversed");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_Payments_TenantId_PaidAt" ON "Payments" ("TenantId", "PaidAt");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_OutboundMessages_TenantId_CreatedAt" ON "OutboundMessages" ("TenantId", "CreatedAt");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_MaintenanceRequests_TenantId_Status" ON "MaintenanceRequests" ("TenantId", "Status");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_Leases_TenantId_IsActive" ON "Leases" ("TenantId", "IsActive");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_JournalEntries_TenantId_EntryDate" ON "JournalEntries" ("TenantId", "EntryDate");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_Invoices_TenantId_IssuedAt" ON "Invoices" ("TenantId", "IssuedAt");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_Invoices_TenantId_Period" ON "Invoices" ("TenantId", "Period");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_Expenses_TenantId_IncurredAt" ON "Expenses" ("TenantId", "IncurredAt");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_CompanySettings_MpesaPaybill" ON "CompanySettings" ("MpesaPaybill");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      CREATE INDEX "IX_CompanySettings_MpesaTill" ON "CompanySettings" ("MpesaTill");
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+      VALUES ('20261217231524_AuditFixesDec17', '8.0.6');
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      
+                      UPDATE "Payments" t SET "UnitId" = s."UnitId" FROM (
+                          SELECT DISTINCT ON (x."Id") x."Id" AS rid, l."UnitId"
+                          FROM "Payments" x
+                          JOIN "Leases" l ON l."LeaseTenantId" = x."TenantRecordId"
+                          JOIN "Units" u ON u."Id" = l."UnitId" AND upper(u."UnitNumber") = upper(x."UnitNumber")
+                          WHERE x."UnitId" IS NULL
+                          ORDER BY x."Id", l."IsActive" DESC) s
+                      WHERE t."Id" = s.rid
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      
+                      UPDATE "MaintenanceRequests" t SET "UnitId" = s."UnitId" FROM (
+                          SELECT DISTINCT ON (x."Id") x."Id" AS rid, l."UnitId"
+                          FROM "MaintenanceRequests" x
+                          JOIN "Leases" l ON l."LeaseTenantId" = x."TenantRecordId"
+                          JOIN "Units" u ON u."Id" = l."UnitId" AND upper(u."UnitNumber") = upper(x."UnitNumber")
+                          WHERE x."UnitId" IS NULL
+                          ORDER BY x."Id", l."IsActive" DESC) s
+                      WHERE t."Id" = s.rid
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1
+          FROM "SaasTenants" AS s)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (27ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid), @__tids_0='?' (DbType = Object)], CommandType='Text', CommandTimeout='30']
+      SELECT l."LeaseTenantId", l."UnitId", l."IsActive"
+      FROM "Leases" AS l
+      WHERE l."TenantId" = @__ef_filter__CurrentTenantId_0 AND l."LeaseTenantId" = ANY (@__tids_0)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid), @__unitIds_0='?' (DbType = Object)], CommandType='Text', CommandTimeout='30']
+      SELECT u."Id", u."UnitNumber"
+      FROM "Units" AS u
+      WHERE u."TenantId" = @__ef_filter__CurrentTenantId_0 AND u."Id" = ANY (@__unitIds_0)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (16ms) [Parameters=[@p0='?' (DbType = Guid), @p1='?', @p2='?', @p3='?' (DbType = DateTime), @p4='?' (DbType = Guid), @p5='?', @p6='?' (DbType = Int32), @p7='?' (DbType = Int32), @p8='?' (DbType = Guid), @p9='?' (DbType = Guid), @p10='?', @p11='?', @p12='?' (DbType = DateTime), @p13='?' (DbType = Guid), @p14='?', @p15='?' (DbType = Int32), @p16='?' (DbType = Int32), @p17='?' (DbType = Guid), @p18='?' (DbType = Guid), @p19='?', @p20='?', @p21='?' (DbType = DateTime), @p22='?' (DbType = Guid), @p23='?', @p24='?' (DbType = Int32), @p25='?' (DbType = Int32), @p26='?' (DbType = Guid), @p27='?' (DbType = Guid), @p28='?', @p29='?', @p30='?' (DbType = DateTime), @p31='?' (DbType = Guid), @p32='?', @p33='?' (DbType = Int32), @p34='?' (DbType = Int32), @p35='?' (DbType = Guid), @p36='?' (DbType = Guid), @p37='?', @p38='?', @p39='?' (DbType = DateTime), @p40='?' (DbType = Guid), @p41='?', @p42='?' (DbType = Int32), @p43='?' (DbType = Int32), @p44='?' (DbType = Guid), @p45='?' (DbType = Guid), @p46='?', @p47='?', @p48='?' (DbType = DateTime), @p49='?' (DbType = Guid), @p50='?', @p51='?' (DbType = Int32), @p52='?' (DbType = Int32), @p53='?' (DbType = Guid), @p54='?' (DbType = Guid), @p55='?', @p56='?', @p57='?' (DbType = DateTime), @p58='?' (DbType = Guid), @p59='?', @p60='?' (DbType = Int32), @p61='?' (DbType = Int32), @p62='?' (DbType = Guid), @p63='?' (DbType = Guid), @p64='?', @p65='?', @p66='?' (DbType = DateTime), @p67='?' (DbType = Guid), @p68='?', @p69='?' (DbType = Int32), @p70='?' (DbType = Int32), @p71='?' (DbType = Guid), @p72='?' (DbType = Guid), @p73='?', @p74='?', @p75='?' (DbType = DateTime), @p76='?' (DbType = Guid), @p77='?', @p78='?' (DbType = Int32), @p79='?' (DbType = Int32), @p80='?' (DbType = Guid), @p81='?' (DbType = Guid), @p82='?', @p83='?', @p84='?' (DbType = DateTime), @p85='?' (DbType = Guid), @p86='?', @p87='?' (DbType = Int32), @p88='?' (DbType = Int32), @p89='?' (DbType = Guid), @p90='?' (DbType = Guid), @p91='?', @p92='?', @p93='?' (DbType = DateTime), @p94='?', @p95='?' (DbType = Guid), @p96='?', @p97='?' (DbType = Guid), @p98='?' (DbType = Guid), @p99='?' (DbType = Decimal), @p100='?' (DbType = Boolean), @p101='?', @p102='?', @p103='?' (DbType = Guid), @p104='?' (DbType = Guid), @p105='?', @p106='?' (DbType = Decimal), @p107='?' (DbType = Boolean), @p108='?' (DbType = Boolean), @p109='?', @p110='?' (DbType = Guid), @p111='?' (DbType = Guid), @p112='?', @p113='?' (DbType = Decimal), @p114='?' (DbType = Boolean), @p115='?' (DbType = Boolean), @p116='?', @p117='?' (DbType = Guid), @p118='?' (DbType = Guid), @p119='?', @p120='?' (DbType = Decimal), @p121='?' (DbType = Boolean), @p122='?' (DbType = Boolean), @p123='?', @p124='?' (DbType = Guid), @p125='?' (DbType = Guid), @p126='?' (DbType = Boolean), @p127='?', @p128='?', @p129='?', @p130='?' (DbType = Guid), @p131='?' (DbType = Guid), @p132='?' (DbType = Int32), @p133='?', @p134='?', @p135='?', @p136='?' (DbType = Int32), @p137='?', @p138='?', @p139='?', @p140='?' (DbType = Decimal), @p141='?' (DbType = Boolean), @p142='?', @p143='?' (DbType = Guid), @p144='?' (DbType = Decimal), @p145='?' (DbType = Decimal), @p146='?', @p147='?' (DbType = Guid), @p148='?' (DbType = Boolean), @p149='?' (DbType = DateTime), @p150='?', @p151='?', @p152='?' (DbType = Guid), @p153='?', @p154='?' (DbType = Guid), @p155='?' (DbType = Guid), @p156='?' (DbType = Decimal), @p157='?', @p158='?', @p159='?' (DbType = DateTime), @p160='?' (DbType = Guid), @p161='?', @p162='?' (DbType = Guid), @p163='?' (DbType = Guid), @p164='?' (DbType = Decimal), @p165='?', @p166='?', @p167='?' (DbType = DateTime), @p168='?' (DbType = Guid), @p169='?', @p170='?' (DbType = Guid), @p171='?' (DbType = Guid), @p172='?' (DbType = Decimal), @p173='?', @p174='?' (DbType = DateTime), @p175='?' (DbType = DateTime), @p176='?', @p177='?' (DbType = Guid), @p178='?', @p179='?', @p180='?' (DbType = Decimal), @p181='?', @p182='?' (DbType = DateTime), @p183='?' (DbType = DateTime), @p184='?' (DbType = DateTime), @p185='?', @p186='?' (DbType = Guid), @p187='?', @p188='?' (DbType = Guid), @p189='?', @p190='?' (DbType = Guid), @p191='?', @p192='?' (DbType = Guid), @p193='?', @p194='?' (DbType = Guid), @p195='?', @p196='?', @p197='?' (DbType = Guid), @p198='?' (DbType = Guid), @p199='?', @p200='?' (DbType = DateTime), @p201='?', @p202='?', @p203='?' (DbType = Guid), @p204='?', @p205='?' (DbType = Guid), @p206='?', @p207='?', @p208='?', @p209='?', @p210='?', @p211='?' (DbType = Guid), @p212='?' (DbType = Guid), @p213='?' (DbType = Decimal), @p214='?', @p215='?' (DbType = Boolean), @p216='?' (DbType = Boolean), @p217='?' (DbType = DateTime), @p218='?', @p219='?', @p220='?', @p221='?' (DbType = Guid), @p222='?', @p223='?' (DbType = Guid), @p224='?' (DbType = Guid), @p225='?', @p226='?' (DbType = Guid), @p227='?' (DbType = Decimal), @p228='?', @p229='?' (DbType = Boolean), @p230='?' (DbType = Boolean), @p231='?' (DbType = DateTime), @p232='?', @p233='?', @p234='?', @p235='?' (DbType = Guid), @p236='?', @p237='?' (DbType = Guid), @p238='?' (DbType = Guid), @p239='?', @p240='?' (DbType = Guid), @p241='?' (DbType = Decimal), @p242='?', @p243='?' (DbType = Boolean), @p244='?' (DbType = Boolean), @p245='?' (DbType = DateTime), @p246='?', @p247='?', @p248='?', @p249='?' (DbType = Guid), @p250='?', @p251='?' (DbType = Guid), @p252='?' (DbType = Guid), @p253='?', @p254='?' (DbType = Guid), @p255='?' (DbType = Decimal), @p256='?', @p257='?' (DbType = Boolean), @p258='?' (DbType = Boolean), @p259='?' (DbType = DateTime), @p260='?', @p261='?', @p262='?', @p263='?' (DbType = Guid), @p264='?', @p265='?' (DbType = Guid), @p266='?' (DbType = Guid), @p267='?', @p268='?' (DbType = Guid), @p269='?', @p270='?', @p271='?' (DbType = Guid), @p272='?', @p273='?', @p274='?' (DbType = Int32), @p275='?' (DbType = Int32), @p276='?' (DbType = Guid), @p277='?', @p278='?', @p279='?' (DbType = Int32), @p280='?' (DbType = Int32), @p281='?' (DbType = Guid), @p282='?', @p283='?', @p284='?' (DbType = Int32), @p285='?' (DbType = Int32), @p286='?' (DbType = Guid), @p287='?', @p288='?' (DbType = DateTime), @p289='?', @p290='?' (DbType = Guid), @p291='?' (DbType = Guid), @p292='?', @p293='?' (DbType = DateTime), @p294='?', @p295='?' (DbType = Guid), @p296='?' (DbType = Guid), @p297='?', @p298='?' (DbType = DateTime), @p299='?' (DbType = Boolean), @p300='?', @p301='?' (DbType = Int32), @p302='?' (DbType = Guid), @p303='?', @p304='?' (DbType = DateTime), @p305='?' (DbType = Boolean), @p306='?', @p307='?' (DbType = Int32), @p308='?' (DbType = Guid), @p309='?', @p310='?' (DbType = DateTime), @p311='?' (DbType = Boolean), @p312='?', @p313='?' (DbType = Int32), @p314='?' (DbType = Guid), @p315='?', @p316='?', @p317='?' (DbType = Boolean), @p318='?', @p319='?' (DbType = Int32), @p320='?', @p321='?' (DbType = Guid), @p322='?' (DbType = Guid), @p323='?', @p324='?', @p325='?' (DbType = Boolean), @p326='?', @p327='?' (DbType = Int32), @p328='?', @p329='?' (DbType = Guid), @p330='?' (DbType = Guid), @p331='?', @p332='?' (DbType = Boolean), @p333='?' (DbType = Int32), @p334='?', @p335='?', @p336='?' (DbType = Int32), @p337='?' (DbType = Int32), @p338='?' (DbType = Guid), @p339='?' (DbType = Decimal), @p340='?', @p341='?' (DbType = Guid), @p342='?', @p343='?' (DbType = Boolean), @p344='?' (DbType = Int32), @p345='?', @p346='?', @p347='?' (DbType = Int32), @p348='?' (DbType = Int32), @p349='?' (DbType = Guid), @p350='?' (DbType = Decimal), @p351='?', @p352='?' (DbType = Guid), @p353='?', @p354='?' (DbType = Guid), @p355='?' (DbType = Guid), @p356='?' (DbType = Guid), @p357='?', @p358='?' (DbType = Guid), @p359='?' (DbType = Guid), @p360='?' (DbType = Guid), @p361='?' (DbType = DateTime), @p362='?' (DbType = Guid), @p363='?' (DbType = Boolean), @p364='?' (DbType = Guid), @p365='?' (DbType = Guid), @p366='?' (DbType = Guid), @p367='?' (DbType = DateTime), @p368='?' (DbType = Guid), @p369='?' (DbType = Boolean), @p370='?' (DbType = Guid), @p371='?' (DbType = Guid), @p372='?' (DbType = Guid), @p373='?' (DbType = DateTime), @p374='?' (DbType = Guid), @p375='?' (DbType = Boolean), @p376='?' (DbType = Guid), @p377='?' (DbType = Guid), @p378='?' (DbType = Guid), @p379='?', @p380='?', @p381='?' (DbType = Boolean), @p382='?', @p383='?', @p384='?' (DbType = Guid), @p385='?' (DbType = Guid), @p386='?' (DbType = Guid), @p387='?' (DbType = DateTime), @p388='?', @p389='?', @p390='?' (DbType = Decimal), @p391='?' (DbType = Guid), @p392='?' (DbType = Guid), @p393='?' (DbType = Guid), @p394='?', @p395='?', @p396='?', @p397='?' (DbType = Guid), @p398='?' (DbType = Guid), @p399='?' (DbType = DateTime), @p400='?' (DbType = Guid), @p401='?', @p402='?', @p403='?', @p404='?' (DbType = Guid), @p405='?' (DbType = Guid), @p406='?' (DbType = DateTime), @p407='?' (DbType = Guid), @p408='?' (DbType = DateTime), @p409='?' (DbType = Boolean), @p410='?' (DbType = Guid), @p411='?' (DbType = Guid), @p412='?' (DbType = Guid), @p413='?' (DbType = Guid), @p414='?' (DbType = DateTime), @p415='?' (DbType = Boolean), @p416='?' (DbType = Guid), @p417='?' (DbType = Guid), @p418='?' (DbType = Guid), @p419='?' (DbType = Guid), @p420='?' (DbType = Decimal), @p421='?', @p422='?' (DbType = Guid), @p423='?' (DbType = Guid), @p424='?' (DbType = Int32), @p425='?' (DbType = Guid), @p426='?' (DbType = DateTime), @p427='?' (DbType = DateTime), @p428='?', @p429='?' (DbType = Guid), @p430='?' (DbType = Guid), @p431='?', @p432='?' (DbType = DateTime), @p433='?' (DbType = Guid), @p434='?' (DbType = Boolean), @p435='?', @p436='?' (DbType = Boolean), @p437='?' (DbType = Guid), @p438='?' (DbType = Guid), @p439='?' (DbType = Guid), @p440='?' (DbType = Guid), @p441='?' (DbType = Guid), @p442='?' (DbType = Guid), @p443='?' (DbType = Int32), @p444='?' (DbType = Guid), @p445='?' (DbType = Guid), @p446='?' (DbType = Guid), @p447='?' (DbType = Guid), @p448='?' (DbType = Int32), @p449='?' (DbType = Guid), @p450='?' (DbType = Int32), @p451='?' (DbType = Guid), @p452='?' (DbType = Decimal), @p453='?' (DbType = Guid), @p454='?' (DbType = Guid), @p455='?' (DbType = Decimal), @p456='?' (DbType = Decimal), @p457='?' (DbType = Guid), @p458='?', @p459='?' (DbType = Guid), @p460='?' (DbType = Int32), @p461='?' (DbType = Guid), @p462='?' (DbType = Decimal), @p463='?' (DbType = Guid), @p464='?' (DbType = Guid), @p465='?' (DbType = Decimal), @p466='?' (DbType = Decimal), @p467='?' (DbType = Guid), @p468='?', @p469='?' (DbType = Guid), @p470='?' (DbType = Int32), @p471='?' (DbType = Guid), @p472='?' (DbType = Decimal), @p473='?' (DbType = Guid), @p474='?' (DbType = Guid), @p475='?' (DbType = Decimal), @p476='?' (DbType = Decimal), @p477='?' (DbType = Guid), @p478='?', @p479='?' (DbType = Guid), @p480='?', @p481='?' (DbType = Guid), @p482='?' (DbType = Guid), @p483='?' (DbType = DateTime), @p484='?', @p485='?' (DbType = Guid), @p486='?', @p487='?' (DbType = Guid), @p488='?' (DbType = Guid), @p489='?', @p490='?' (DbType = DateTime), @p491='?', @p492='?' (DbType = DateTime), @p493='?', @p494='?' (DbType = Guid), @p495='?' (DbType = Guid), @p496='?' (DbType = Guid), @p497='?' (DbType = Guid), @p498='?' (DbType = DateTime), @p499='?', @p500='?', @p501='?', @p502='?' (DbType = Guid), @p503='?' (DbType = Guid), @p504='?' (DbType = Guid), @p505='?' (DbType = Decimal), @p506='?' (DbType = DateTime), @p507='?' (DbType = Boolean), @p508='?' (DbType = Guid), @p509='?' (DbType = Int32), @p510='?' (DbType = Decimal), @p511='?' (DbType = DateTime), @p512='?' (DbType = Guid), @p513='?', @p514='?' (DbType = Guid), @p515='?' (DbType = Guid), @p516='?' (DbType = Decimal), @p517='?' (DbType = DateTime), @p518='?' (DbType = Boolean), @p519='?' (DbType = Guid), @p520='?' (DbType = Int32), @p521='?' (DbType = Decimal), @p522='?' (DbType = DateTime), @p523='?' (DbType = Guid), @p524='?', @p525='?' (DbType = Guid), @p526='?' (DbType = Guid), @p527='?' (DbType = Decimal), @p528='?' (DbType = DateTime), @p529='?' (DbType = Guid), @p530='?', @p531='?' (DbType = Guid), @p532='?' (DbType = Guid), @p533='?' (DbType = Guid), @p534='?' (DbType = Decimal), @p535='?', @p536='?' (DbType = Decimal), @p537='?' (DbType = Decimal), @p538='?' (DbType = Guid), @p539='?' (DbType = Guid), @p540='?', @p541='?' (DbType = Guid), @p542='?' (DbType = Decimal), @p543='?', @p544='?' (DbType = Decimal), @p545='?' (DbType = Decimal), @p546='?' (DbType = Guid), @p547='?' (DbType = Guid), @p548='?', @p549='?' (DbType = Guid), @p550='?' (DbType = Decimal), @p551='?', @p552='?' (DbType = Guid), @p553='?', @p554='?', @p555='?' (DbType = Guid), @p556='?' (DbType = Guid), @p557='?' (DbType = Decimal), @p558='?', @p559='?' (DbType = Guid), @p560='?', @p561='?', @p562='?' (DbType = Guid), @p563='?' (DbType = Guid), @p564='?' (DbType = Decimal), @p565='?', @p566='?' (DbType = Guid), @p567='?', @p568='?', @p569='?' (DbType = Guid), @p570='?' (DbType = Guid), @p571='?' (DbType = DateTime), @p572='?' (DbType = Guid), @p573='?' (DbType = Boolean), @p574='?' (DbType = Guid), @p575='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      INSERT INTO "AppUsers" ("Id", "Email", "FullName", "LastLoginAt", "LinkedRecordId", "PasswordHash", "Role", "Status", "TenantId")
+      VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6, @p7, @p8);
+      INSERT INTO "AppUsers" ("Id", "Email", "FullName", "LastLoginAt", "LinkedRecordId", "PasswordHash", "Role", "Status", "TenantId")
+      VALUES (@p9, @p10, @p11, @p12, @p13, @p14, @p15, @p16, @p17);
+      INSERT INTO "AppUsers" ("Id", "Email", "FullName", "LastLoginAt", "LinkedRecordId", "PasswordHash", "Role", "Status", "TenantId")
+      VALUES (@p18, @p19, @p20, @p21, @p22, @p23, @p24, @p25, @p26);
+      INSERT INTO "AppUsers" ("Id", "Email", "FullName", "LastLoginAt", "LinkedRecordId", "PasswordHash", "Role", "Status", "TenantId")
+      VALUES (@p27, @p28, @p29, @p30, @p31, @p32, @p33, @p34, @p35);
+      INSERT INTO "AppUsers" ("Id", "Email", "FullName", "LastLoginAt", "LinkedRecordId", "PasswordHash", "Role", "Status", "TenantId")
+      VALUES (@p36, @p37, @p38, @p39, @p40, @p41, @p42, @p43, @p44);
+      INSERT INTO "AppUsers" ("Id", "Email", "FullName", "LastLoginAt", "LinkedRecordId", "PasswordHash", "Role", "Status", "TenantId")
+      VALUES (@p45, @p46, @p47, @p48, @p49, @p50, @p51, @p52, @p53);
+      INSERT INTO "AppUsers" ("Id", "Email", "FullName", "LastLoginAt", "LinkedRecordId", "PasswordHash", "Role", "Status", "TenantId")
+      VALUES (@p54, @p55, @p56, @p57, @p58, @p59, @p60, @p61, @p62);
+      INSERT INTO "AppUsers" ("Id", "Email", "FullName", "LastLoginAt", "LinkedRecordId", "PasswordHash", "Role", "Status", "TenantId")
+      VALUES (@p63, @p64, @p65, @p66, @p67, @p68, @p69, @p70, @p71);
+      INSERT INTO "AppUsers" ("Id", "Email", "FullName", "LastLoginAt", "LinkedRecordId", "PasswordHash", "Role", "Status", "TenantId")
+      VALUES (@p72, @p73, @p74, @p75, @p76, @p77, @p78, @p79, @p80);
+      INSERT INTO "AppUsers" ("Id", "Email", "FullName", "LastLoginAt", "LinkedRecordId", "PasswordHash", "Role", "Status", "TenantId")
+      VALUES (@p81, @p82, @p83, @p84, @p85, @p86, @p87, @p88, @p89);
+      INSERT INTO "AuditLogs" ("Id", "Action", "Actor", "CreatedAt", "Detail", "EntityId", "EntityType", "TenantId")
+      VALUES (@p90, @p91, @p92, @p93, @p94, @p95, @p96, @p97);
+      INSERT INTO "Brokers" ("Id", "CommissionPctOfMonth", "IsActive", "Name", "Phone", "TenantId")
+      VALUES (@p98, @p99, @p100, @p101, @p102, @p103);
+      INSERT INTO "ChargeTypes" ("Id", "Code", "DefaultAmount", "IsRecurring", "IsVatApplicable", "Name", "TenantId")
+      VALUES (@p104, @p105, @p106, @p107, @p108, @p109, @p110);
+      INSERT INTO "ChargeTypes" ("Id", "Code", "DefaultAmount", "IsRecurring", "IsVatApplicable", "Name", "TenantId")
+      VALUES (@p111, @p112, @p113, @p114, @p115, @p116, @p117);
+      INSERT INTO "ChargeTypes" ("Id", "Code", "DefaultAmount", "IsRecurring", "IsVatApplicable", "Name", "TenantId")
+      VALUES (@p118, @p119, @p120, @p121, @p122, @p123, @p124);
+      INSERT INTO "Companies" ("Id", "IsActive", "KraPin", "Name", "RegistrationNo", "TenantId")
+      VALUES (@p125, @p126, @p127, @p128, @p129, @p130);
+      INSERT INTO "CompanySettings" ("Id", "BillingCycleDay", "CashOfficeNote", "CompanyName", "EmailFrom", "GracePeriodDays", "MpesaPaybill", "MpesaTill", "PenaltyType", "PenaltyValue", "SmsReceiptsEnabled", "SmsSenderId", "TenantId", "VatRatePct", "WaterRatePerUnitKes", "WhatsAppNumber")
+      VALUES (@p131, @p132, @p133, @p134, @p135, @p136, @p137, @p138, @p139, @p140, @p141, @p142, @p143, @p144, @p145, @p146);
+      INSERT INTO "ConsentRecords" ("Id", "ConsentGiven", "ConsentedAt", "Method", "ScopeText", "SubjectId", "SubjectType", "TenantId")
+      VALUES (@p147, @p148, @p149, @p150, @p151, @p152, @p153, @p154);
+      INSERT INTO "Expenses" ("Id", "Amount", "Category", "Description", "IncurredAt", "PropertyId", "Status", "TenantId")
+      VALUES (@p155, @p156, @p157, @p158, @p159, @p160, @p161, @p162);
+      INSERT INTO "Expenses" ("Id", "Amount", "Category", "Description", "IncurredAt", "PropertyId", "Status", "TenantId")
+      VALUES (@p163, @p164, @p165, @p166, @p167, @p168, @p169, @p170);
+      INSERT INTO "MaintenanceRequests" ("Id", "ActualCostKes", "Category", "ClosedAt", "CreatedAt", "Description", "ExpenseId", "InternalNote", "Priority", "QuotedCostKes", "ResolutionNote", "ResolvedAt", "ScheduledAt", "SlaDueAt", "Status", "TenantId", "TenantName", "TenantRecordId", "Title", "UnitId", "UnitNumber", "VendorId", "VendorName")
+      VALUES (@p171, @p172, @p173, @p174, @p175, @p176, @p177, @p178, @p179, @p180, @p181, @p182, @p183, @p184, @p185, @p186, @p187, @p188, @p189, @p190, @p191, @p192, @p193);
+      INSERT INTO "NoticeTemplates" ("Id", "Body", "Name", "TenantId")
+      VALUES (@p194, @p195, @p196, @p197);
+      INSERT INTO "Notices" ("Id", "Body", "CreatedAt", "PostedBy", "PropertyIds", "TenantId", "Title")
+      VALUES (@p198, @p199, @p200, @p201, @p202, @p203, @p204);
+      INSERT INTO "Owners" ("Id", "Email", "FullName", "HomeCurrency", "KraPin", "Phone", "TenantId")
+      VALUES (@p205, @p206, @p207, @p208, @p209, @p210, @p211);
+      INSERT INTO "Payments" ("Id", "Amount", "Channel", "IsMatched", "IsReversed", "PaidAt", "ReceiptNumber", "Reference", "ReversalReason", "TenantId", "TenantName", "TenantRecordId", "UnitId", "UnitNumber")
+      VALUES (@p212, @p213, @p214, @p215, @p216, @p217, @p218, @p219, @p220, @p221, @p222, @p223, @p224, @p225);
+      INSERT INTO "Payments" ("Id", "Amount", "Channel", "IsMatched", "IsReversed", "PaidAt", "ReceiptNumber", "Reference", "ReversalReason", "TenantId", "TenantName", "TenantRecordId", "UnitId", "UnitNumber")
+      VALUES (@p226, @p227, @p228, @p229, @p230, @p231, @p232, @p233, @p234, @p235, @p236, @p237, @p238, @p239);
+      INSERT INTO "Payments" ("Id", "Amount", "Channel", "IsMatched", "IsReversed", "PaidAt", "ReceiptNumber", "Reference", "ReversalReason", "TenantId", "TenantName", "TenantRecordId", "UnitId", "UnitNumber")
+      VALUES (@p240, @p241, @p242, @p243, @p244, @p245, @p246, @p247, @p248, @p249, @p250, @p251, @p252, @p253);
+      INSERT INTO "Payments" ("Id", "Amount", "Channel", "IsMatched", "IsReversed", "PaidAt", "ReceiptNumber", "Reference", "ReversalReason", "TenantId", "TenantName", "TenantRecordId", "UnitId", "UnitNumber")
+      VALUES (@p254, @p255, @p256, @p257, @p258, @p259, @p260, @p261, @p262, @p263, @p264, @p265, @p266, @p267);
+      INSERT INTO "People" ("Id", "Email", "FullName")
+      VALUES (@p268, @p269, @p270);
+      INSERT INTO "Plans" ("Id", "Code", "Name", "PriceKes", "UnitLimit")
+      VALUES (@p271, @p272, @p273, @p274, @p275);
+      INSERT INTO "Plans" ("Id", "Code", "Name", "PriceKes", "UnitLimit")
+      VALUES (@p276, @p277, @p278, @p279, @p280);
+      INSERT INTO "Plans" ("Id", "Code", "Name", "PriceKes", "UnitLimit")
+      VALUES (@p281, @p282, @p283, @p284, @p285);
+      INSERT INTO "Properties" ("Id", "Address", "CreatedAt", "Name", "TenantId")
+      VALUES (@p286, @p287, @p288, @p289, @p290);
+      INSERT INTO "Properties" ("Id", "Address", "CreatedAt", "Name", "TenantId")
+      VALUES (@p291, @p292, @p293, @p294, @p295);
+      INSERT INTO "SaasTenants" ("Id", "CompanyName", "CreatedAt", "IsActive", "Plan", "UnitQuota")
+      VALUES (@p296, @p297, @p298, @p299, @p300, @p301);
+      INSERT INTO "SaasTenants" ("Id", "CompanyName", "CreatedAt", "IsActive", "Plan", "UnitQuota")
+      VALUES (@p302, @p303, @p304, @p305, @p306, @p307);
+      INSERT INTO "SaasTenants" ("Id", "CompanyName", "CreatedAt", "IsActive", "Plan", "UnitQuota")
+      VALUES (@p308, @p309, @p310, @p311, @p312, @p313);
+      INSERT INTO "Tenants" ("Id", "Email", "FullName", "IsArchived", "NationalId", "PaymentScore", "Phone", "TenantId")
+      VALUES (@p314, @p315, @p316, @p317, @p318, @p319, @p320, @p321);
+      INSERT INTO "Tenants" ("Id", "Email", "FullName", "IsArchived", "NationalId", "PaymentScore", "Phone", "TenantId")
+      VALUES (@p322, @p323, @p324, @p325, @p326, @p327, @p328, @p329);
+      INSERT INTO "Vendors" ("Id", "Email", "IsActive", "JobsCompleted", "Name", "Phone", "RatingCount", "RatingSum", "TenantId", "TotalBilledKes", "Trades")
+      VALUES (@p330, @p331, @p332, @p333, @p334, @p335, @p336, @p337, @p338, @p339, @p340);
+      INSERT INTO "Vendors" ("Id", "Email", "IsActive", "JobsCompleted", "Name", "Phone", "RatingCount", "RatingSum", "TenantId", "TotalBilledKes", "Trades")
+      VALUES (@p341, @p342, @p343, @p344, @p345, @p346, @p347, @p348, @p349, @p350, @p351);
+      INSERT INTO "Blocks" ("Id", "Name", "PropertyId", "TenantId")
+      VALUES (@p352, @p353, @p354, @p355);
+      INSERT INTO "Blocks" ("Id", "Name", "PropertyId", "TenantId")
+      VALUES (@p356, @p357, @p358, @p359);
+      INSERT INTO "DirectorPropertyAssignments" ("Id", "AssignedAt", "DirectorUserId", "IsActive", "PropertyId", "TenantId")
+      VALUES (@p360, @p361, @p362, @p363, @p364, @p365);
+      INSERT INTO "DirectorPropertyAssignments" ("Id", "AssignedAt", "DirectorUserId", "IsActive", "PropertyId", "TenantId")
+      VALUES (@p366, @p367, @p368, @p369, @p370, @p371);
+      INSERT INTO "DirectorPropertyAssignments" ("Id", "AssignedAt", "DirectorUserId", "IsActive", "PropertyId", "TenantId")
+      VALUES (@p372, @p373, @p374, @p375, @p376, @p377);
+      INSERT INTO "Guarantors" ("Id", "EmployerName", "FullName", "IsVerified", "NationalId", "Phone", "TenantId", "TenantRecordId")
+      VALUES (@p378, @p379, @p380, @p381, @p382, @p383, @p384, @p385);
+      INSERT INTO "InsurancePolicies" ("Id", "ExpiresAt", "Insurer", "PolicyNumber", "PremiumKes", "PropertyId", "TenantId")
+      VALUES (@p386, @p387, @p388, @p389, @p390, @p391, @p392);
+      INSERT INTO "KycDocuments" ("Id", "DocType", "FileName", "Status", "TenantId", "TenantRecordId", "UploadedAt")
+      VALUES (@p393, @p394, @p395, @p396, @p397, @p398, @p399);
+      INSERT INTO "KycDocuments" ("Id", "DocType", "FileName", "Status", "TenantId", "TenantRecordId", "UploadedAt")
+      VALUES (@p400, @p401, @p402, @p403, @p404, @p405, @p406);
+      INSERT INTO "ManagerAssignments" ("Id", "AssignedAt", "IsActive", "ManagerUserId", "PropertyId", "TenantId")
+      VALUES (@p407, @p408, @p409, @p410, @p411, @p412);
+      INSERT INTO "ManagerAssignments" ("Id", "AssignedAt", "IsActive", "ManagerUserId", "PropertyId", "TenantId")
+      VALUES (@p413, @p414, @p415, @p416, @p417, @p418);
+      INSERT INTO "ServiceChargeBudgets" ("Id", "AnnualBudgetKes", "Notes", "PropertyId", "TenantId", "Year")
+      VALUES (@p419, @p420, @p421, @p422, @p423, @p424);
+      INSERT INTO "Subscriptions" ("Id", "CurrentPeriodEnd", "PaymentClaimedAt", "PaymentReference", "PlanId", "SaasTenantId", "Status", "TrialEndsAt")
+      VALUES (@p425, @p426, @p427, @p428, @p429, @p430, @p431, @p432);
+      INSERT INTO "TaxProfiles" ("Id", "IsResident", "KraPin", "MriRegistered", "OwnerId", "TenantId")
+      VALUES (@p433, @p434, @p435, @p436, @p437, @p438);
+      INSERT INTO "UserCompanyRoles" ("Id", "CompanyTenantId", "LinkedRecordId", "PersonId", "Role")
+      VALUES (@p439, @p440, @p441, @p442, @p443);
+      INSERT INTO "UserCompanyRoles" ("Id", "CompanyTenantId", "LinkedRecordId", "PersonId", "Role")
+      VALUES (@p444, @p445, @p446, @p447, @p448);
+      INSERT INTO "Units" ("Id", "Bedrooms", "BlockId", "DepositAmount", "OwnerId", "PropertyId", "RentAmount", "ServiceCharge", "TenantId", "UnitNumber")
+      VALUES (@p449, @p450, @p451, @p452, @p453, @p454, @p455, @p456, @p457, @p458);
+      INSERT INTO "Units" ("Id", "Bedrooms", "BlockId", "DepositAmount", "OwnerId", "PropertyId", "RentAmount", "ServiceCharge", "TenantId", "UnitNumber")
+      VALUES (@p459, @p460, @p461, @p462, @p463, @p464, @p465, @p466, @p467, @p468);
+      INSERT INTO "Units" ("Id", "Bedrooms", "BlockId", "DepositAmount", "OwnerId", "PropertyId", "RentAmount", "ServiceCharge", "TenantId", "UnitNumber")
+      VALUES (@p469, @p470, @p471, @p472, @p473, @p474, @p475, @p476, @p477, @p478);
+      INSERT INTO "Inspections" ("Id", "Findings", "InspectedBy", "PropertyId", "ScheduledFor", "Status", "TenantId", "Type", "UnitId")
+      VALUES (@p479, @p480, @p481, @p482, @p483, @p484, @p485, @p486, @p487);
+      INSERT INTO "KeyRegisters" ("Id", "HolderName", "IssuedAt", "KeyLabel", "ReturnedAt", "Status", "TenantId", "UnitId")
+      VALUES (@p488, @p489, @p490, @p491, @p492, @p493, @p494, @p495);
+      INSERT INTO "Leads" ("Id", "BrokerId", "CreatedAt", "ProspectName", "ProspectPhone", "Status", "TenantId", "UnitId")
+      VALUES (@p496, @p497, @p498, @p499, @p500, @p501, @p502, @p503);
+      INSERT INTO "Leases" ("Id", "DepositAmount", "EndDate", "IsActive", "LeaseTenantId", "OccupancyType", "RentAmount", "StartDate", "TenantId", "TerminationReason", "UnitId")
+      VALUES (@p504, @p505, @p506, @p507, @p508, @p509, @p510, @p511, @p512, @p513, @p514);
+      INSERT INTO "Leases" ("Id", "DepositAmount", "EndDate", "IsActive", "LeaseTenantId", "OccupancyType", "RentAmount", "StartDate", "TenantId", "TerminationReason", "UnitId")
+      VALUES (@p515, @p516, @p517, @p518, @p519, @p520, @p521, @p522, @p523, @p524, @p525);
+      INSERT INTO "Vacancies" ("Id", "AskingRent", "AvailableFrom", "PropertyId", "Status", "TenantId", "UnitId")
+      VALUES (@p526, @p527, @p528, @p529, @p530, @p531, @p532);
+      INSERT INTO "WaterReadings" ("Id", "CurrentReading", "Period", "PreviousReading", "RatePerUnitKes", "TenantId", "UnitId", "UnitNumber")
+      VALUES (@p533, @p534, @p535, @p536, @p537, @p538, @p539, @p540);
+      INSERT INTO "WaterReadings" ("Id", "CurrentReading", "Period", "PreviousReading", "RatePerUnitKes", "TenantId", "UnitId", "UnitNumber")
+      VALUES (@p541, @p542, @p543, @p544, @p545, @p546, @p547, @p548);
+      INSERT INTO "Deposits" ("Id", "Amount", "DepositType", "LeaseId", "Note", "Status", "TenantId")
+      VALUES (@p549, @p550, @p551, @p552, @p553, @p554, @p555);
+      INSERT INTO "Deposits" ("Id", "Amount", "DepositType", "LeaseId", "Note", "Status", "TenantId")
+      VALUES (@p556, @p557, @p558, @p559, @p560, @p561, @p562);
+      INSERT INTO "Deposits" ("Id", "Amount", "DepositType", "LeaseId", "Note", "Status", "TenantId")
+      VALUES (@p563, @p564, @p565, @p566, @p567, @p568, @p569);
+      INSERT INTO "VacancyBrokerAssignments" ("Id", "AssignedAt", "BrokerId", "IsActive", "TenantId", "VacancyId")
+      VALUES (@p570, @p571, @p572, @p573, @p574, @p575);
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (7ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT DISTINCT o."TenantId"
+      FROM "OutboundMessages" AS o
+      WHERE o."Status" = 'Queued' AND o."Attempts" = 0
+info: Microsoft.Hosting.Lifetime[14]
+      Now listening on: http://localhost:8080
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Development
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: /home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[], CommandType='Text', CommandTimeout='30']
+      SELECT p."Code", p."Name", p."PriceKes", p."UnitLimit"
+      FROM "Plans" AS p
+      ORDER BY p."PriceKes"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ToLower_0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT a."Id", a."Email", a."FullName", a."LastLoginAt", a."LinkedRecordId", a."PasswordHash", a."Role", a."Status", a."TenantId"
+      FROM "AppUsers" AS a
+      WHERE a."Email" = @__ToLower_0 AND a."Status" = 1
+      ORDER BY a."Id"
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ToLower_0='?'], CommandType='Text', CommandTimeout='30']
+      SELECT p."Id", p."Email", p."FullName"
+      FROM "People" AS p
+      WHERE p."Email" = @__ToLower_0
+      LIMIT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__companyId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1
+          FROM "SaasTenants" AS s
+          WHERE s."Id" = @__companyId_0 AND NOT (s."IsActive"))
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@p1='?' (DbType = Guid), @p0='?' (DbType = DateTime)], CommandType='Text', CommandTimeout='30']
+      UPDATE "AppUsers" SET "LastLoginAt" = @p0
+      WHERE "Id" = @p1;
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__uid_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1
+          FROM "AppUsers" AS a
+          WHERE a."Id" = @__uid_0 AND a."Status" = 1)
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__tid_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT EXISTS (
+          SELECT 1
+          FROM "SaasTenants" AS s
+          WHERE s."Id" = @__tid_0 AND NOT (s."IsActive"))
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@___tenant_TenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT s."Id", s."CurrentPeriodEnd", s."PaymentClaimedAt", s."PaymentReference", s."PlanId", s."SaasTenantId", s."Status", s."TrialEndsAt"
+      FROM "Subscriptions" AS s
+      WHERE s."SaasTenantId" = @___tenant_TenantId_0
+      LIMIT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__sub_PlanId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT p."Id", p."Code", p."Name", p."PriceKes", p."UnitLimit"
+      FROM "Plans" AS p
+      WHERE p."Id" = @__sub_PlanId_0
+      LIMIT 1
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (1ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT count(*)::int
+      FROM "Units" AS u
+      WHERE u."TenantId" = @__ef_filter__CurrentTenantId_0
+info: Microsoft.EntityFrameworkCore.Database.Command[20101]
+      Executed DbCommand (0ms) [Parameters=[@__ef_filter__CurrentTenantId_0='?' (DbType = Guid)], CommandType='Text', CommandTimeout='30']
+      SELECT c."CompanyName"
+      FROM "CompanySettings" AS c
+      WHERE c."TenantId" = @__ef_filter__CurrentTenantId_0
+      LIMIT 1
+info: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...

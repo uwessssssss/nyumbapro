@@ -1,0 +1,54 @@
+  Determining projects to restore...
+  Restored /home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/NyumbaPro.Tests.csproj (in 846 ms).
+  1 of 2 projects are up-to-date for restore.
+  NyumbaPro.Api -> /home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/bin/Release/net8.0/NyumbaPro.Api.dll
+/usr/share/dotnet/sdk/11.0.100/Microsoft.Common.CurrentVersion.targets(2468,5): warning MSB3277: Found conflicts between different versions of "Microsoft.EntityFrameworkCore.Relational" that could not be resolved. [/home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/NyumbaPro.Tests.csproj]
+/usr/share/dotnet/sdk/11.0.100/Microsoft.Common.CurrentVersion.targets(2468,5): warning MSB3277: There was a conflict between "Microsoft.EntityFrameworkCore.Relational, Version=8.0.4.0, Culture=neutral, PublicKeyToken=adb9793829ddae60" and "Microsoft.EntityFrameworkCore.Relational, Version=8.0.6.0, Culture=neutral, PublicKeyToken=adb9793829ddae60". [/home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/NyumbaPro.Tests.csproj]
+/usr/share/dotnet/sdk/11.0.100/Microsoft.Common.CurrentVersion.targets(2468,5): warning MSB3277:     "Microsoft.EntityFrameworkCore.Relational, Version=8.0.4.0, Culture=neutral, PublicKeyToken=adb9793829ddae60" was chosen because it was primary and "Microsoft.EntityFrameworkCore.Relational, Version=8.0.6.0, Culture=neutral, PublicKeyToken=adb9793829ddae60" was not. [/home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/NyumbaPro.Tests.csproj]
+/usr/share/dotnet/sdk/11.0.100/Microsoft.Common.CurrentVersion.targets(2468,5): warning MSB3277:     References which depend on "Microsoft.EntityFrameworkCore.Relational, Version=8.0.4.0, Culture=neutral, PublicKeyToken=adb9793829ddae60" [/home/runner/.nuget/packages/microsoft.entityframeworkcore.relational/8.0.4/lib/net8.0/Microsoft.EntityFrameworkCore.Relational.dll]. [/home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/NyumbaPro.Tests.csproj]
+/usr/share/dotnet/sdk/11.0.100/Microsoft.Common.CurrentVersion.targets(2468,5): warning MSB3277:         /home/runner/.nuget/packages/microsoft.entityframeworkcore.relational/8.0.4/lib/net8.0/Microsoft.EntityFrameworkCore.Relational.dll [/home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/NyumbaPro.Tests.csproj]
+/usr/share/dotnet/sdk/11.0.100/Microsoft.Common.CurrentVersion.targets(2468,5): warning MSB3277:           Project file item includes which caused reference "/home/runner/.nuget/packages/microsoft.entityframeworkcore.relational/8.0.4/lib/net8.0/Microsoft.EntityFrameworkCore.Relational.dll". [/home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/NyumbaPro.Tests.csproj]
+/usr/share/dotnet/sdk/11.0.100/Microsoft.Common.CurrentVersion.targets(2468,5): warning MSB3277:             /home/runner/.nuget/packages/microsoft.entityframeworkcore.relational/8.0.4/lib/net8.0/Microsoft.EntityFrameworkCore.Relational.dll [/home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/NyumbaPro.Tests.csproj]
+/usr/share/dotnet/sdk/11.0.100/Microsoft.Common.CurrentVersion.targets(2468,5): warning MSB3277:     References which depend on or have been unified to "Microsoft.EntityFrameworkCore.Relational, Version=8.0.6.0, Culture=neutral, PublicKeyToken=adb9793829ddae60" []. [/home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/NyumbaPro.Tests.csproj]
+/usr/share/dotnet/sdk/11.0.100/Microsoft.Common.CurrentVersion.targets(2468,5): warning MSB3277:         /home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/bin/Release/net8.0/NyumbaPro.Api.dll [/home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/NyumbaPro.Tests.csproj]
+/usr/share/dotnet/sdk/11.0.100/Microsoft.Common.CurrentVersion.targets(2468,5): warning MSB3277:           Project file item includes which caused reference "/home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/bin/Release/net8.0/NyumbaPro.Api.dll". [/home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/NyumbaPro.Tests.csproj]
+/usr/share/dotnet/sdk/11.0.100/Microsoft.Common.CurrentVersion.targets(2468,5): warning MSB3277:             /home/runner/work/nyumbapro/nyumbapro/backend/src/NyumbaPro.Api/bin/Release/net8.0/NyumbaPro.Api.dll [/home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/NyumbaPro.Tests.csproj]
+  NyumbaPro.Tests -> /home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/bin/Release/net8.0/NyumbaPro.Tests.dll
+Test run for /home/runner/work/nyumbapro/nyumbapro/backend/tests/NyumbaPro.Tests/bin/Release/net8.0/NyumbaPro.Tests.dll (.NETCoreApp,Version=v8.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 8.0.34)
+[xUnit.net 00:00:00.10]   Discovering: NyumbaPro.Tests
+[xUnit.net 00:00:00.19]   Discovered:  NyumbaPro.Tests
+[xUnit.net 00:00:00.19]   Starting:    NyumbaPro.Tests
+  Passed NyumbaPro.Tests.MoneyMathTests.Mri_applies_only_inside_the_band(monthly: 24000, inRegime: True) [11 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Mri_applies_only_inside_the_band(monthly: 1250000, inRegime: True) [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Mri_applies_only_inside_the_band(monthly: 1250001, inRegime: False) [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Mri_applies_only_inside_the_band(monthly: 23999, inRegime: False) [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Dates_without_a_zone_are_stored_as_UTC(kind: Unspecified) [5 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Dates_without_a_zone_are_stored_as_UTC(kind: Utc) [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Expired_trial_locks_paid_plan_gets_seven_days_grace [1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Credit_notes_reduce_what_is_owed_and_push_cash_to_the_next_invoice [14 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Catalogue_entries_that_mirror_lease_charges_are_built_in(code: "SEC", name: "Security", builtIn: False) [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Catalogue_entries_that_mirror_lease_charges_are_built_in(code: "RENT", name: "Rent", builtIn: True) [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Catalogue_entries_that_mirror_lease_charges_are_built_in(code: "SERVICE", name: "Service Charge", builtIn: True) [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Catalogue_entries_that_mirror_lease_charges_are_built_in(code: "WTR", name: "Water bill", builtIn: True) [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Catalogue_entries_that_mirror_lease_charges_are_built_in(code: "GARB", name: "Garbage", builtIn: False) [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Reversed_payments_count_for_nothing [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Unconfirmed_payments_do_not_settle_invoices_or_count_as_collected [3 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Allocate_settles_oldest_invoice_first_and_rent_before_water_and_penalty [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.SplitPayments_attributes_each_payment_and_keeps_advance_rent_as_unapplied [7 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Allocate_keeps_each_tenants_payments_to_that_tenant [< 1 ms]
+[xUnit.net 00:00:00.33]   Finished:    NyumbaPro.Tests
+  Passed NyumbaPro.Tests.MoneyMathTests.TryMonth_validates(period: "garbage", ok: False) [43 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.TryMonth_validates(period: null, ok: False) [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.TryMonth_validates(period: "2026-12", ok: True) [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.TryMonth_validates(period: "2026-13", ok: False) [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Only_staff_roles_can_be_invited [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.TryMonth_uses_Nairobi_midnight [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.Mri_withholding_credit_reduces_net_never_below_zero [< 1 ms]
+  Passed NyumbaPro.Tests.MoneyMathTests.SplitPayments_tags_each_slice_with_the_invoice_unit_not_the_unit_number [< 1 ms]
+
+Test Run Successful.
+Total tests: 26
+     Passed: 26
+ Total time: 1.8636 Seconds
